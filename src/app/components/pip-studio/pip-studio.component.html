@@ -1,0 +1,434 @@
+<section class="pip-studio" aria-label="Picture-in-Picture Studio">
+  <header class="pip-studio__header">
+    <div class="pip-studio__title-group">
+      <p class="pip-studio__eyebrow">Floating Workspace</p>
+      <h1 class="pip-studio__title">PiP Studio</h1>
+      <p class="pip-studio__subtitle">
+        Keep an interactive companion, live clock, webcam, screen share, or local video floating while you work across tabs.
+      </p>
+    </div>
+
+    <div class="pip-studio__header-actions">
+      <button
+        type="button"
+        class="pip-btn pip-btn--primary"
+        (click)="pip.togglePip()"
+      >
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="2.5" y="4" width="15" height="12" rx="2" />
+          <rect x="10" y="9.5" width="5.5" height="4.5" rx="1" fill="currentColor" stroke="none" />
+        </svg>
+        <span>{{ pip.isPipActive() ? 'Exit PiP' : 'Pop out PiP' }}</span>
+      </button>
+
+      @if (pip.pipMode() !== 'mini') {
+        <button
+          type="button"
+          class="pip-btn pip-btn--secondary"
+          (click)="pip.openMiniPip()"
+          title="Keep a draggable floating mini-window inside Fresnel"
+        >
+          <span>Mini Overlay</span>
+        </button>
+      }
+
+      <button
+        type="button"
+        class="pip-btn pip-btn--icon"
+        [attr.aria-label]="pip.isMuted() ? 'Unmute media preview' : 'Mute media preview'"
+        [attr.title]="pip.isMuted() ? 'Unmute media preview' : 'Mute media preview'"
+        [class.is-active]="!pip.isMuted()"
+        (click)="pip.toggleMute()"
+      >
+        @if (pip.isMuted()) {
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M9.5 4.5L5.5 8H2.5v4h3l4 3.5V4.5z" stroke-linejoin="round" />
+            <path d="M14 8l4 4M18 8l-4 4" stroke-linecap="round" />
+          </svg>
+        } @else {
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M9.5 4.5L5.5 8H2.5v4h3l4 3.5V4.5z" stroke-linejoin="round" />
+            <path d="M14 7.5a4 4 0 010 5M16.5 5a7.5 7.5 0 010 10" stroke-linecap="round" />
+          </svg>
+        }
+      </button>
+
+      <button
+        type="button"
+        class="pip-btn pip-btn--secondary"
+        (click)="openSettings()"
+      >
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <circle cx="10" cy="10" r="2.75" />
+          <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke-linecap="round" />
+        </svg>
+        <span>Settings</span>
+      </button>
+    </div>
+  </header>
+
+  @if (pip.serverKeyAvailable() === false) {
+    <div class="pip-notice" role="status">
+      <span>Companion replies require a server-side Gemini API key in Settings &gt; Secrets. Live Clock, Webcam, Screen Share, Local Video, and Focus Timer work right away.</span>
+    </div>
+  }
+
+  <div class="pip-studio__grid">
+    <!-- Left Column: Live Stage + Companion Controls + Sources -->
+    <div class="pip-studio__main">
+      <div class="pip-stage">
+        <canvas
+          #previewCanvas
+          class="pip-stage__canvas"
+          [class.is-hidden]="pip.activeSource() !== 'ai' && pip.activeSource() !== 'canvas'"
+          width="1280"
+          height="720"
+        ></canvas>
+
+        <video
+          #previewVideo
+          class="pip-stage__video"
+          [class.is-hidden]="pip.activeSource() === 'ai' || pip.activeSource() === 'canvas'"
+          autoplay
+          playsinline
+          [muted]="pip.isMuted()"
+          (enterpictureinpicture)="pip.onVideoEnterPip()"
+          (leavepictureinpicture)="pip.onVideoLeavePip()"
+        ></video>
+
+        <div class="pip-stage__overlay-top">
+          <span class="pip-stage__label">{{ pip.sourceLabel() }}</span>
+          <span class="pip-stage__meta">{{ pip.aiStatusLabel() }} · {{ pip.pipStatusLabel() }}</span>
+        </div>
+
+        @if (pip.isPipActive()) {
+          <div class="pip-stage__floating-banner" role="status">
+            <span>Floating in {{ pip.pipStatusLabel() }}</span>
+            <button type="button" class="pip-inline-link" (click)="pip.exitPip()">
+              Bring back
+            </button>
+          </div>
+        }
+      </div>
+
+      <!-- Companion Prompt Bar -->
+      <section class="pip-card" aria-label="Companion prompt">
+        <div class="pip-card__head">
+          <h2 class="pip-card__title">Ask Companion</h2>
+          <div class="pip-card__tools">
+            <span class="pip-meta-count">{{ pip.historyCount() }} turns</span>
+            <button
+              type="button"
+              class="pip-text-btn"
+              [class.is-active]="pip.voiceEnabled()"
+              (click)="pip.toggleVoice()"
+              title="Speak replies aloud using browser speech synthesis"
+            >
+              {{ pip.voiceEnabled() ? 'Voice on' : 'Voice off' }}
+            </button>
+            <button
+              type="button"
+              class="pip-text-btn"
+              (click)="pip.copyLastReply()"
+              title="Copy the last companion reply"
+            >
+              Copy reply
+            </button>
+            <button
+              type="button"
+              class="pip-text-btn"
+              (click)="pip.clearChat()"
+              title="Reset conversation memory"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <form class="pip-prompt-form" (ngSubmit)="onSubmitPrompt()">
+          <button
+            type="button"
+            class="pip-btn pip-btn--icon pip-mic-btn"
+            [class.is-listening]="pip.isListening()"
+            [attr.aria-label]="pip.isListening() ? 'Stop voice input' : 'Start voice input'"
+            [attr.title]="pip.isListening() ? 'Listening — click to stop' : 'Speak a prompt'"
+            (click)="pip.toggleMicListening()"
+          >
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="7" y="2.5" width="6" height="9" rx="3" />
+              <path d="M4.5 9.5a5.5 5.5 0 0011 0M10 15v2.5M7.5 17.5h5" stroke-linecap="round" />
+            </svg>
+          </button>
+
+          <label for="pip-prompt-input" class="sr-only">Message your floating AI companion</label>
+          <input
+            id="pip-prompt-input"
+            type="text"
+            class="pip-input"
+            placeholder="Ask a question, request a focus tip, or press Mic…"
+            [formControl]="promptControl"
+            autocomplete="off"
+          />
+
+          <button
+            type="submit"
+            class="pip-btn pip-btn--primary"
+            [disabled]="pip.aiStatus() === 'thinking'"
+          >
+            <span>{{ pip.aiStatus() === 'thinking' ? 'Thinking…' : 'Ask' }}</span>
+          </button>
+        </form>
+
+        <div class="pip-quick-row" role="group" aria-label="Quick prompts">
+          @for (item of quickPrompts; track item.label) {
+            <button
+              type="button"
+              class="pip-quick-btn"
+              [disabled]="pip.aiStatus() === 'thinking'"
+              (click)="onQuickPrompt(item.prompt)"
+            >
+              {{ item.label }}
+            </button>
+          }
+        </div>
+      </section>
+
+      <!-- Source Switcher -->
+      <section class="pip-card" aria-label="Stream source">
+        <div class="pip-card__head">
+          <h2 class="pip-card__title">Source</h2>
+          <span class="pip-meta-count">Shortcuts: Alt+P pop out · Alt+M mute</span>
+        </div>
+
+        <input
+          #videoFileInput
+          type="file"
+          accept="video/*"
+          class="sr-only"
+          (change)="onFileSelected($event)"
+        />
+
+        <div class="pip-source-grid">
+          @for (src of sourceOptions; track src.id) {
+            <button
+              type="button"
+              class="pip-source-btn"
+              [class.is-active]="pip.activeSource() === src.id"
+              (click)="selectSource(src.id)"
+            >
+              {{ src.label }}
+            </button>
+          }
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Focus Timer + Scene Theme + Activity Log -->
+    <aside class="pip-studio__sidebar" aria-label="Companion tools">
+      <section class="pip-card" aria-label="Focus timer">
+        <div class="pip-card__head">
+          <h2 class="pip-card__title">Focus Timer</h2>
+          <label for="pip-timer-preset" class="sr-only">Timer duration preset</label>
+          <select
+            id="pip-timer-preset"
+            class="pip-select pip-select--compact"
+            [value]="pip.timerPresetMinutes()"
+            (change)="onTimerPresetChange($event)"
+          >
+            @for (preset of timerPresets; track preset.minutes) {
+              <option [value]="preset.minutes">{{ preset.label }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="pip-timer-display" aria-live="polite">
+          {{ pip.timerFormatted() }}
+        </div>
+
+        <div class="pip-timer-actions">
+          <button
+            type="button"
+            class="pip-btn pip-btn--primary pip-btn--block"
+            (click)="pip.toggleTimer()"
+          >
+            <span>{{ pip.timerRunning() ? 'Pause' : 'Start' }}</span>
+          </button>
+          <button
+            type="button"
+            class="pip-btn pip-btn--secondary"
+            (click)="pip.resetTimer()"
+          >
+            <span>Reset</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="pip-card" aria-label="Scene theme">
+        <div class="pip-card__head">
+          <h2 class="pip-card__title">Scene Theme</h2>
+        </div>
+
+        <div class="pip-theme-grid">
+          @for (theme of themes; track theme.id) {
+            <button
+              type="button"
+              class="pip-theme-btn"
+              [class.is-active]="pip.currentTheme() === theme.id"
+              [attr.aria-pressed]="pip.currentTheme() === theme.id"
+              (click)="onSelectTheme(theme.id)"
+            >
+              <span
+                class="pip-theme-swatch"
+                [style.background-color]="theme.swatch"
+                aria-hidden="true"
+              ></span>
+              <span>{{ theme.label }}</span>
+            </button>
+          }
+        </div>
+      </section>
+
+      <section class="pip-card pip-card--log" aria-label="Activity log">
+        <div class="pip-card__head">
+          <h2 class="pip-card__title">Activity Log</h2>
+          <div class="pip-card__tools">
+            <button type="button" class="pip-text-btn" (click)="pip.copyActivityLog()">
+              Copy
+            </button>
+            <button type="button" class="pip-text-btn" (click)="pip.clearLog()">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="pip-log-list" role="log" aria-live="polite">
+          @if (pip.activityLog().length === 0) {
+            <p class="pip-log-empty">Events and replies appear here.</p>
+          } @else {
+            @for (entry of pip.activityLog(); track entry.id) {
+              <div class="pip-log-row">
+                <span class="pip-log-time">{{ entry.time }}</span>
+                <span class="pip-log-msg">{{ entry.message }}</span>
+              </div>
+            }
+          }
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Settings Modal -->
+  @if (pip.settingsOpen()) {
+    <div
+      class="pip-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pip-settings-title"
+      (click)="closeSettings()"
+    >
+      <div class="pip-modal" (click)="$event.stopPropagation()">
+        <div class="pip-modal__head">
+          <div>
+            <h2 id="pip-settings-title" class="pip-modal__title">Companion Settings</h2>
+            <p class="pip-modal__subtitle">
+              All AI requests run securely through the server endpoint.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="pip-btn pip-btn--icon"
+            aria-label="Close settings"
+            (click)="closeSettings()"
+          >
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+
+        <form class="pip-modal__form" [formGroup]="settingsForm" (ngSubmit)="saveSettings()">
+          <div class="pip-field">
+            <label for="pip-model-select" class="pip-label">Model</label>
+            <select id="pip-model-select" class="pip-select" formControlName="model">
+              @for (m of pip.availableModels(); track m.id) {
+                <option [value]="m.id">{{ m.label }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="pip-field">
+            <label for="pip-persona-select" class="pip-label">Persona Preset</label>
+            <select
+              id="pip-persona-select"
+              class="pip-select"
+              formControlName="persona"
+              (change)="onPersonaChange()"
+            >
+              @for (key of personaKeys; track key) {
+                <option [value]="key">{{ personaPresets[key].label }}</option>
+              }
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+
+          <div class="pip-field">
+            <label for="pip-system-prompt" class="pip-label">System Instruction</label>
+            <textarea
+              id="pip-system-prompt"
+              class="pip-textarea"
+              rows="3"
+              formControlName="systemPrompt"
+              (input)="onSystemPromptInput()"
+            ></textarea>
+          </div>
+
+          <div class="pip-field-row">
+            <div class="pip-field">
+              <label for="pip-voice-select" class="pip-label">Spoken Voice</label>
+              <select id="pip-voice-select" class="pip-select" formControlName="voiceURI">
+                <option value="">Browser default</option>
+                @for (voice of pip.availableVoices(); track voice.voiceURI) {
+                  <option [value]="voice.voiceURI">{{ voice.name }} ({{ voice.lang }})</option>
+                }
+              </select>
+            </div>
+
+            <div class="pip-field">
+              <label for="pip-voice-rate" class="pip-label">Speed ({{ ratePreview().toFixed(2) }}×)</label>
+              <input
+                id="pip-voice-rate"
+                type="range"
+                min="0.7"
+                max="1.5"
+                step="0.05"
+                class="pip-range"
+                formControlName="voiceRate"
+                (input)="onRateChange()"
+              />
+            </div>
+          </div>
+
+          <div class="pip-modal__footer">
+            <button type="button" class="pip-btn pip-btn--secondary" (click)="closeSettings()">
+              Cancel
+            </button>
+            <button type="submit" class="pip-btn pip-btn--primary">
+              Save Settings
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Toast notifications -->
+  @if (pip.toasts().length > 0) {
+    <div class="pip-toasts" aria-live="polite" aria-atomic="true">
+      @for (toast of pip.toasts(); track toast.id) {
+        <div class="pip-toast" [class.pip-toast--error]="toast.type === 'error'">
+          {{ toast.message }}
+        </div>
+      }
+    </div>
+  }
+</section>

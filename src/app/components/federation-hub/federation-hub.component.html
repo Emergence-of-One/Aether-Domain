@@ -1,0 +1,860 @@
+<section class="fed-hub-container" aria-label="Nexus Network Federation Hub">
+  <!-- Federation Hero Header -->
+  <header class="fed-hero">
+    <div class="fed-hero__top">
+      <span class="fed-pill fed-pill--accent">
+        <span class="fed-beacon-dot" aria-hidden="true"></span>
+        Nexus Federation Hub · {{ allNodes.length }} Interconnected Nodes
+      </span>
+      <span class="fed-pill">Aetherium Network Registry</span>
+    </div>
+
+    <h1 class="fed-hero__title">Connected Nexus Federation</h1>
+    <p class="fed-hero__subtitle">
+      Explore and directly launch all active deployments, autonomous agent protocols, creative studios, and simulation engines connected to the Aetherium Nexus.
+    </p>
+
+    <!-- Network Statistics Strip -->
+    <div class="fed-stats-strip" role="region" aria-label="Network telemetry statistics">
+      <div class="fed-stat-item">
+        <span class="fed-stat-num">{{ allNodes.length }}</span>
+        <span class="fed-stat-label">Total Registered Nodes</span>
+      </div>
+      <div class="fed-stat-item">
+        <span class="fed-stat-num fed-stat-num--live">{{ deployedCount() }}</span>
+        <span class="fed-stat-label">Live Deployed Endpoints</span>
+      </div>
+      <div class="fed-stat-item">
+        <span class="fed-stat-num">{{ cloudRunCount() }}</span>
+        <span class="fed-stat-label">Cloud Run Services</span>
+      </div>
+      <div class="fed-stat-item">
+        <span class="fed-stat-num">{{ aiStudioCount() }}</span>
+        <span class="fed-stat-label">AI Studio Live Domains</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hostafrica HCode Standard Automation Console -->
+  <section class="hcode-panel" aria-label="Hostafrica HCode Standard Automation">
+    <div class="hcode-panel__head">
+      <div class="hcode-panel__title-group">
+        <span class="fed-pill fed-pill--accent">Hostafrica HCode · Standard Automation</span>
+        @let hcodeStatus = hcode.status();
+        @if (hcode.isLoading()) {
+          <span class="hcode-badge hcode-badge--neutral">Checking connection…</span>
+        } @else if (hcodeStatus?.connected) {
+          <span class="hcode-badge hcode-badge--live">
+            <span class="fed-beacon-dot" aria-hidden="true"></span>
+            Connected
+          </span>
+        } @else if (hcodeStatus?.configured) {
+          <span class="hcode-badge hcode-badge--warn">Key Detected · Upstream Check Pending</span>
+        } @else {
+          <span class="hcode-badge hcode-badge--neutral">Awaiting Server Secret</span>
+        }
+      </div>
+
+      <div class="hcode-panel__actions">
+        <button
+          type="button"
+          class="fed-filter-btn"
+          [disabled]="hcode.isLoading()"
+          (click)="hcode.loadStatus()"
+        >
+          {{ hcode.isLoading() ? 'Syncing…' : 'Sync HCode' }}
+        </button>
+        <button
+          type="button"
+          class="fed-filter-btn"
+          (click)="toggleHCodePanel()"
+          [attr.aria-expanded]="hcodePanelExpanded()"
+        >
+          {{ hcodePanelExpanded() ? 'Collapse' : 'Expand' }}
+        </button>
+      </div>
+    </div>
+
+    @if (hcodePanelExpanded()) {
+      @let status = hcode.status();
+      <div class="hcode-panel__body">
+        @if (hcode.error()) {
+          <p class="hcode-message hcode-message--error">{{ hcode.error() }}</p>
+        } @else if (!status) {
+          <p class="hcode-message">Initializing Hostafrica HCode automation check…</p>
+        } @else if (!status.configured) {
+          <div class="hcode-empty-box">
+            <p class="hcode-message">
+              {{ status.error }}
+            </p>
+            <p class="hcode-hint">
+              Expected secret name: <code>HCODE_API_KEY</code> (or <code>HOSTAFRICA_HCODE_API_KEY</code>) in AI Studio Settings → Secrets, followed by a server restart.
+            </p>
+          </div>
+        } @else {
+          <div class="hcode-meta-strip">
+            <span>Endpoint: <code>{{ status.baseUrl }}</code></span>
+            @if (status.detectedVarName) {
+              <span>Secret Env: <code>{{ status.detectedVarName }}</code></span>
+            }
+            <span>Projects: <strong>{{ status.projectsCount }}</strong></span>
+            @if ((status.mcpToolsCount ?? 0) > 0) {
+              <span>MCP Tools: <strong>{{ status.mcpToolsCount }}</strong></span>
+            }
+          </div>
+
+          @if (status.mcpTools?.length) {
+            <div class="fed-probe-mcp-list">
+              <span class="fed-inspect-label">Available HCode MCP Tools</span>
+              <div class="fed-node-card__tag-list">
+                @for (tool of status.mcpTools; track tool.name) {
+                  <span class="fed-tag-chip" [title]="tool.description">{{ tool.name }}</span>
+                }
+              </div>
+            </div>
+          }
+
+          @if (status.error) {
+            <p class="hcode-message hcode-message--warn">{{ status.error }}</p>
+          }
+
+          @if (hcode.deployFeedback()) {
+            <p class="hcode-message hcode-message--ok">{{ hcode.deployFeedback() }}</p>
+          }
+
+          @if (status.projects.length > 0) {
+            <div class="hcode-projects-grid">
+              @for (project of status.projects; track project.id) {
+                <article class="hcode-project-card">
+                  <div class="hcode-project-card__top">
+                    <span class="hcode-project-card__name">{{ project.name }}</span>
+                    <span class="fed-tag-chip">{{ project.status }}</span>
+                  </div>
+                  <div class="hcode-project-card__meta">
+                    @if (project.framework) {
+                      <span>{{ project.framework }}</span>
+                    }
+                    @if (project.sizeName) {
+                      <span>{{ project.sizeName }}</span>
+                    }
+                    <span>Branch: <code>{{ project.branch }}</code></span>
+                    @if (project.subdomain) {
+                      <span>Subdomain: <code>{{ project.subdomain }}</code></span>
+                    }
+                  </div>
+                  <div class="hcode-project-card__actions">
+                    <button
+                      type="button"
+                      class="fed-inspect-btn"
+                      (click)="inspectHCodeProject(project)"
+                    >
+                      Inspect
+                    </button>
+                    <button
+                      type="button"
+                      class="fed-filter-btn"
+                      [disabled]="hcode.deployingProjectId() === project.id"
+                      (click)="hcode.triggerDeploy(project)"
+                    >
+                      {{ hcode.deployingProjectId() === project.id ? 'Deploying…' : 'Trigger Deploy' }}
+                    </button>
+                    @if (safeHttpUrl(project.repositoryUrl)) {
+                      <button
+                        type="button"
+                        class="fed-filter-btn"
+                        (click)="auditHCodeRepository(project.repositoryUrl)"
+                      >
+                        Audit in Fresnel
+                      </button>
+                    }
+                    @if (safeHttpUrl(project.url); as projectSafeUrl) {
+                      <a
+                        [href]="projectSafeUrl"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="fed-launch-link"
+                      >
+                        Open
+                      </a>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          } @else if (status.connected) {
+            <p class="hcode-message">
+              Connected to Hostafrica HCode. No projects were returned for this API key scope yet.
+            </p>
+          }
+        }
+      </div>
+    }
+  </section>
+
+  <!-- OpenCode Zen Gateway Console -->
+  <section class="hcode-panel" aria-label="OpenCode Zen Gateway">
+    <div class="hcode-panel__head">
+      <div class="hcode-panel__title-group">
+        <span class="fed-pill fed-pill--accent">OpenCode Zen · Inference Gateway</span>
+        @let ocStatus = opencode.status();
+        @if (opencode.isLoading()) {
+          <span class="hcode-badge hcode-badge--neutral">Checking connection…</span>
+        } @else if (ocStatus?.connected) {
+          <span class="hcode-badge hcode-badge--live">
+            <span class="fed-beacon-dot" aria-hidden="true"></span>
+            Connected
+          </span>
+        } @else if (ocStatus?.configured) {
+          <span class="hcode-badge hcode-badge--warn">Key Detected · Upstream Check Pending</span>
+        } @else {
+          <span class="hcode-badge hcode-badge--neutral">Awaiting Server Secret</span>
+        }
+      </div>
+
+      <div class="hcode-panel__actions">
+        <button
+          type="button"
+          class="fed-filter-btn"
+          [disabled]="opencode.isLoading()"
+          (click)="opencode.loadStatus()"
+        >
+          {{ opencode.isLoading() ? 'Syncing…' : 'Sync OpenCode' }}
+        </button>
+        <button
+          type="button"
+          class="fed-filter-btn"
+          (click)="toggleOpenCodePanel()"
+          [attr.aria-expanded]="openCodePanelExpanded()"
+        >
+          {{ openCodePanelExpanded() ? 'Collapse' : 'Expand' }}
+        </button>
+      </div>
+    </div>
+
+    @if (openCodePanelExpanded()) {
+      @let oc = opencode.status();
+      <div class="hcode-panel__body">
+        @if (opencode.error()) {
+          <p class="hcode-message hcode-message--error">{{ opencode.error() }}</p>
+        } @else if (!oc) {
+          <p class="hcode-message">Initializing OpenCode Zen gateway check…</p>
+        } @else if (!oc.configured) {
+          <div class="hcode-empty-box">
+            <p class="hcode-message">{{ oc.error }}</p>
+            <p class="hcode-hint">
+              Expected secret name: <code>OPENCODE_API_KEY</code> in AI Studio Settings → Secrets, followed by a server restart.
+            </p>
+          </div>
+        } @else {
+          <div class="hcode-meta-strip">
+            <span>Endpoint: <code>{{ oc.baseUrl }}</code></span>
+            @if (oc.detectedVarName) {
+              <span>Secret Env: <code>{{ oc.detectedVarName }}</code></span>
+            }
+            <span>Models: <strong>{{ oc.modelsCount }}</strong></span>
+          </div>
+
+          @if (oc.error) {
+            <p class="hcode-message hcode-message--warn">{{ oc.error }}</p>
+          }
+
+          @if (oc.connected) {
+            <form class="opencode-prompt-form" (submit)="onOpenCodePromptSubmit($event)">
+              <div class="opencode-prompt-controls">
+                @if (oc.models.length > 0) {
+                  <label for="opencode-model-select" class="sr-only">OpenCode Model</label>
+                  <select
+                    id="opencode-model-select"
+                    class="opencode-select"
+                    [value]="opencode.selectedModel()"
+                    (change)="onOpenCodeModelChange($any($event.target).value)"
+                  >
+                    @for (m of oc.models; track m.id) {
+                      <option [value]="m.id">{{ m.id }}</option>
+                    }
+                  </select>
+                }
+                <label for="opencode-prompt-input" class="sr-only">Prompt OpenCode Zen</label>
+                <input
+                  id="opencode-prompt-input"
+                  type="text"
+                  class="opencode-input"
+                  placeholder="Send a test prompt through OpenCode Zen…"
+                  [value]="openCodePrompt()"
+                  (input)="openCodePrompt.set($any($event.target).value)"
+                />
+                <button
+                  type="submit"
+                  class="fed-inspect-btn"
+                  [disabled]="opencode.isRunningPrompt() || !openCodePrompt().trim()"
+                >
+                  {{ opencode.isRunningPrompt() ? 'Running…' : 'Run Prompt' }}
+                </button>
+              </div>
+            </form>
+
+            @if (opencode.promptError()) {
+              <p class="hcode-message hcode-message--error">{{ opencode.promptError() }}</p>
+            }
+            @if (opencode.promptReply()) {
+              <div class="opencode-reply-box">
+                <span class="opencode-reply-model">{{ opencode.promptModelUsed() }}</span>
+                <p class="hcode-message">{{ opencode.promptReply() }}</p>
+              </div>
+            }
+          }
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Functional Cluster Tabs -->
+  <div class="fed-clusters-nav" role="tablist" aria-label="Filter nodes by functional cluster">
+    @for (cluster of clusters; track cluster.id) {
+      <button
+        type="button"
+        class="fed-cluster-tab"
+        [class.is-active]="selectedCluster() === cluster.id"
+        role="tab"
+        [attr.aria-selected]="selectedCluster() === cluster.id"
+        (click)="setCluster(cluster.id)"
+      >
+        <span class="fed-cluster-tab__name">{{ cluster.label }}</span>
+        <span class="fed-cluster-tab__count">{{ clusterCounts()[cluster.id] }}</span>
+      </button>
+    }
+  </div>
+
+  <!-- Search & Filter Controls -->
+  <div class="fed-controls-bar">
+    <div class="fed-search-shell">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <circle cx="9" cy="9" r="6" />
+        <path d="M13.5 13.5l4 4" stroke-linecap="round" />
+      </svg>
+      <input
+        type="text"
+        class="fed-search-input"
+        [placeholder]="'Search ' + allNodes.length + ' connected nodes by name, description, tags, or endpoint...'"
+        [value]="searchQuery()"
+        (input)="setSearch($any($event.target).value)"
+        spellcheck="false"
+      />
+      @if (searchQuery()) {
+        <button
+          type="button"
+          class="fed-search-clear"
+          (click)="clearSearch()"
+          aria-label="Clear search query"
+        >
+          ×
+        </button>
+      }
+    </div>
+
+    <div class="fed-filters-row">
+      <div class="fed-filter-group" role="group" aria-label="Status filter">
+        <button
+          type="button"
+          class="fed-filter-btn"
+          [class.is-active]="statusFilter() === 'deployed'"
+          (click)="toggleStatusFilter('deployed')"
+        >
+          <span class="fed-live-indicator" aria-hidden="true"></span>
+          Live Deployed ({{ deployedCount() }})
+        </button>
+        <button
+          type="button"
+          class="fed-filter-btn"
+          [class.is-active]="statusFilter() === 'android_build'"
+          (click)="toggleStatusFilter('android_build')"
+        >
+          Android Builds ({{ androidBuildCount() }})
+        </button>
+        <button
+          type="button"
+          class="fed-filter-btn"
+          [class.is-active]="statusFilter() === 'draft'"
+          (click)="toggleStatusFilter('draft')"
+        >
+          Draft Nodes
+        </button>
+      </div>
+
+      <div class="fed-filter-group" role="group" aria-label="Account filter">
+        <button
+          type="button"
+          class="fed-filter-btn"
+          [class.is-active]="accountFilter() === 'work'"
+          (click)="toggleAccountFilter('work')"
+        >
+          Work ({{ workCount() }})
+        </button>
+        <button
+          type="button"
+          class="fed-filter-btn"
+          [class.is-active]="accountFilter() === 'personal'"
+          (click)="toggleAccountFilter('personal')"
+        >
+          Personal ({{ personalCount() }})
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Cluster Header -->
+  <div class="fed-active-heading">
+    <div>
+      <h2 class="fed-active-title">
+        {{ getClusterLabel(selectedCluster()) }}
+      </h2>
+      <span class="fed-active-meta">
+        Showing {{ filteredNodes().length }} of {{ allNodes.length }} connected nodes
+      </span>
+    </div>
+  </div>
+
+  <!-- Connected Nodes Grid (.app.federation-nodes / .node-card) -->
+  <div class="app federation-nodes" role="region" aria-label="Connected Nexus Nodes">
+    @if (filteredNodes().length === 0) {
+      <div class="fed-empty-card">
+        <div class="fed-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="12" cy="12" r="9" stroke-dasharray="3 3" />
+            <path d="M12 8v4l3 3" stroke-linecap="round" />
+          </svg>
+        </div>
+        <h3>No connected nodes found</h3>
+        <p>No nodes match your current cluster or search filters.</p>
+        <button
+          type="button"
+          class="secondary-flow-btn"
+          (click)="clearSearch(); selectedCluster.set('all'); statusFilter.set('all'); accountFilter.set('all')"
+        >
+          Reset all filters
+        </button>
+      </div>
+    } @else {
+      @for (node of filteredNodes(); track node.id) {
+        <article class="node-card" [class.is-deployed]="node.status === 'deployed'">
+          <header class="node-card__header">
+            <div class="node-card__header-top">
+              <div class="header-left">
+                @if (node.status === 'deployed') {
+                  <span class="status-live">
+                    <span class="fed-beacon-dot" aria-hidden="true"></span>
+                    Live
+                  </span>
+                } @else if (node.tier === 'android_build') {
+                  <span class="status-draft">Android</span>
+                } @else {
+                  <span class="status-draft">Draft</span>
+                }
+
+                @if (node.tier === 'ai_studio') {
+                  <span class="tag-ai-studio">AI Studio</span>
+                } @else if (node.tier === 'cloud_run') {
+                  <span class="tag-ai-studio tag-cloud-run">Cloud Run</span>
+                } @else if (node.tier === 'android_build') {
+                  <span class="tag-android-build">Android Build</span>
+                } @else {
+                  <span class="tag-workspace">Workspace</span>
+                }
+              </div>
+
+              <div class="node-card__header-right">
+                <span
+                  class="fed-account-badge"
+                  [class.fed-account-badge--work]="node.account === 'work'"
+                  [title]="node.accountEmail"
+                >
+                  {{ node.account === 'work' ? 'Work' : 'Personal' }}
+                </span>
+
+                <button
+                  type="button"
+                  class="fed-copy-btn"
+                  [title]="copiedNodeId() === node.id ? 'Copied endpoint!' : 'Copy node link'"
+                  (click)="copyNodeLink(node, $event)"
+                  [attr.aria-label]="'Copy link for ' + node.name"
+                >
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <rect x="5" y="5" width="8" height="8" rx="2" />
+                    <path d="M11 3H4a1 1 0 0 0-1 1v7" stroke-linecap="round" />
+                  </svg>
+                  <span>{{ copiedNodeId() === node.id ? 'Copied' : 'Copy' }}</span>
+                </button>
+              </div>
+            </div>
+
+            <h2 class="node-card__title">{{ displayNodeTitle(node) }}</h2>
+            @if (displayNodeSubtitle(node); as subtitle) {
+              <p class="node-card__subtitle">{{ subtitle }}</p>
+            }
+          </header>
+
+          <div class="node-details">
+            <p class="node-details__desc">{{ node.description }}</p>
+
+            <div class="fed-node-card__tag-list">
+              @for (tag of node.tags; track tag) {
+                <span class="fed-tag-chip">{{ tag }}</span>
+              }
+            </div>
+
+            <div class="node-details__meta-row">
+              <span class="fed-node-card__time">Created {{ node.createdDate }}</span>
+              <div class="node-details__utility-actions">
+                <button
+                  type="button"
+                  class="fed-inspect-btn"
+                  (click)="inspectNode(node)"
+                  [attr.aria-label]="'Inspect ' + node.name"
+                >
+                  Inspect
+                </button>
+                @if (safeHttpUrl(node.url)) {
+                  <button
+                    type="button"
+                    class="fed-inspect-btn"
+                    (click)="auditNodeInFresnel(node, $event)"
+                    [attr.aria-label]="'Audit ' + node.name + ' in Fresnel'"
+                  >
+                    Audit
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+
+          @if (safeHttpUrl(node.url); as launchUrl) {
+            <a
+              [href]="launchUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-launch"
+              [attr.aria-label]="'Launch App ' + node.name"
+            >
+              <span>Launch App</span>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M4 12L12 4M12 4H6M12 4V10" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </a>
+          } @else {
+            <button
+              type="button"
+              class="btn-launch btn-launch--secondary"
+              (click)="inspectNode(node)"
+              [attr.aria-label]="'Inspect Node ' + node.name"
+            >
+              <span>Inspect Node</span>
+            </button>
+          }
+        </article>
+      }
+    }
+  </div>
+
+  <!-- Detailed Node Inspector Modal -->
+  @if (inspectingNode(); as node) {
+    <div class="fed-modal-backdrop" (click)="closeInspect()" aria-hidden="true"></div>
+
+    <aside class="fed-inspector-modal" role="dialog" aria-modal="true" aria-labelledby="inspector-title">
+      <div class="fed-inspector-header">
+        <div>
+          <span class="fed-pill fed-pill--accent">Node Telemetry & Architecture</span>
+          <h2 id="inspector-title" class="fed-inspector-title">{{ node.name }}</h2>
+        </div>
+        <button
+          type="button"
+          class="icon-pill-btn"
+          aria-label="Close inspector"
+          (click)="closeInspect()"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="fed-inspector-body">
+        <div class="fed-inspect-row">
+          <span class="fed-inspect-label">Functional Cluster</span>
+          <span class="fed-inspect-value">{{ getClusterLabel(node.cluster) }}</span>
+        </div>
+
+        <div class="fed-inspect-row">
+          <span class="fed-inspect-label">Account Owner</span>
+          <span class="fed-inspect-value"><code>{{ node.accountEmail }}</code> ({{ node.account }})</span>
+        </div>
+
+        <div class="fed-inspect-row">
+          <span class="fed-inspect-label">Deployment Tier</span>
+          <span class="fed-inspect-value">
+            {{ node.tier === 'cloud_run' ? 'Google Cloud Run' : node.tier === 'ai_studio' ? 'AI Studio Production Domain' : node.tier === 'android_build' ? 'Android Build' : 'Draft Workspace' }}
+          </span>
+        </div>
+
+        <div class="fed-inspect-row">
+          <span class="fed-inspect-label">Creation Date</span>
+          <span class="fed-inspect-value">{{ node.createdDate }} ({{ node.updatedAt }})</span>
+        </div>
+
+        @if (node.url) {
+          <div class="fed-inspect-row fed-inspect-row--url">
+            <span class="fed-inspect-label">Direct Endpoint</span>
+            <div class="fed-inspect-url-box">
+              <a [href]="node.url" target="_blank" rel="noopener noreferrer">{{ node.url }}</a>
+              <button type="button" class="fed-copy-btn" (click)="copyNodeLink(node)">
+                {{ copiedNodeId() === node.id ? 'Copied' : 'Copy' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="fed-inspect-section fed-probe-card">
+            <div class="fed-probe-card__head">
+              <h3>Live Endpoint &amp; MCP Gateway Probe</h3>
+              <button
+                type="button"
+                class="fed-filter-btn"
+                [disabled]="isProbing()"
+                (click)="probeEndpoint(node.url)"
+              >
+                {{ isProbing() ? 'Probing…' : (probeResult()?.isServiceUnavailable ? 'Warm Up & Re-probe' : 'Re-probe') }}
+              </button>
+            </div>
+
+            @if (isProbing() && !probeResult()) {
+              <p class="hcode-message">Probing HTTP status, security headers, HTML metadata, and /mcp…</p>
+            } @else if (probeError()) {
+              <p class="hcode-message hcode-message--error">{{ probeError() }}</p>
+            } @else {
+              @if (probeResult(); as probe) {
+                <div class="fed-probe-badges">
+                  @if (probe.ok) {
+                    <span class="hcode-badge hcode-badge--live">
+                      HTTP {{ probe.status }} {{ probe.statusText || 'OK' }}
+                    </span>
+                  } @else if (probe.isServiceUnavailable) {
+                    <span class="hcode-badge hcode-badge--warn">
+                      HTTP {{ probe.status }} · Standby / Cold Start
+                    </span>
+                  } @else if (probe.status) {
+                    <span class="hcode-badge hcode-badge--warn">
+                      HTTP {{ probe.status }} {{ probe.statusText }}
+                    </span>
+                  } @else {
+                    <span class="hcode-badge hcode-badge--neutral">Unreachable</span>
+                  }
+
+                  <span class="fed-tag-chip">{{ probe.latencyMs }} ms</span>
+                  @if (probe.coldStartRetried) {
+                    <span class="fed-tag-chip">{{ probe.attempts || 2 }} attempts</span>
+                  }
+                  @if (probe.server) {
+                    <span class="fed-tag-chip">{{ probe.server }}</span>
+                  }
+                  @if (probe.mcp.reachable) {
+                    <span class="hcode-badge hcode-badge--live">MCP Live · {{ probe.mcp.toolsCount }} tools</span>
+                  }
+                </div>
+
+                @if (probe.isServiceUnavailable && probe.remediationHints?.length) {
+                  <div class="fed-probe-coldstart-box" role="status">
+                    <div class="fed-probe-coldstart-box__title">
+                      Cold-start or routing standby detected
+                      @if (probe.retryAfter) {
+                        <span class="fed-tag-chip">Retry-After: {{ probe.retryAfter }}</span>
+                      }
+                    </div>
+                    <ul class="fed-probe-coldstart-box__list">
+                      @for (hint of probe.remediationHints; track hint) {
+                        <li>{{ hint }}</li>
+                      }
+                    </ul>
+                  </div>
+                }
+
+                <div class="fed-probe-headers-grid">
+                  @for (hdr of probe.securityHeaders; track hdr.header) {
+                    <div class="fed-probe-header-item" [class.is-present]="hdr.present">
+                      <span class="fed-probe-header-item__dot" aria-hidden="true"></span>
+                      <span>{{ hdr.name }}</span>
+                      <span class="fed-probe-header-item__state">{{ hdr.present ? 'Present' : 'Missing' }}</span>
+                    </div>
+                  }
+                </div>
+
+                @if (probe.headMeta.title) {
+                  <p class="fed-probe-meta-line">
+                    <strong>HTML Title:</strong> {{ probe.headMeta.title }}
+                  </p>
+                }
+
+                @if (probe.mcp.tools.length > 0) {
+                  <div class="fed-probe-mcp-list">
+                    <span class="fed-inspect-label">Discovered MCP Tools</span>
+                    <div class="fed-node-card__tag-list">
+                      @for (tool of probe.mcp.tools; track tool.name) {
+                        <span class="fed-tag-chip" [title]="tool.description">{{ tool.name }}</span>
+                      }
+                    </div>
+                  </div>
+                }
+              }
+            }
+          </div>
+        }
+
+        <div class="fed-inspect-section">
+          <h3>Architectural Specification</h3>
+          <p>{{ node.description }}</p>
+        </div>
+
+        <div class="fed-inspect-section">
+          <h3>Capability Tags</h3>
+          <div class="fed-node-card__tag-list">
+            @for (t of node.tags; track t) {
+              <span class="fed-tag-chip">{{ t }}</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="fed-inspector-footer">
+        @if (node.url) {
+          <button
+            type="button"
+            class="secondary-flow-btn fed-inspector-launch-btn"
+            (click)="auditNodeInFresnel(node)"
+          >
+            <span>Audit in Fresnel</span>
+          </button>
+          <a
+            [href]="node.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="primary-flow-btn fed-inspector-launch-btn"
+          >
+            <span>Launch {{ node.name }}</span>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M4 12L12 4M12 4H6M12 4V10" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </a>
+        }
+        <button type="button" class="secondary-flow-btn" (click)="closeInspect()">
+          Close
+        </button>
+      </div>
+    </aside>
+  }
+
+  <!-- HCode Project Details Modal -->
+  @if (hcode.selectedProject(); as hcodeProj) {
+    <div class="fed-modal-backdrop" (click)="hcode.closeProjectInspector()" aria-hidden="true"></div>
+
+    <aside class="fed-inspector-modal" role="dialog" aria-modal="true" aria-labelledby="hcode-inspector-title">
+      <div class="fed-inspector-header">
+        <div>
+          <span class="fed-pill fed-pill--accent">Hostafrica HCode Project</span>
+          <h2 id="hcode-inspector-title" class="fed-inspector-title">{{ hcodeProj.name }}</h2>
+        </div>
+        <button
+          type="button"
+          class="icon-pill-btn"
+          aria-label="Close HCode project inspector"
+          (click)="hcode.closeProjectInspector()"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="fed-inspector-body">
+        <div class="fed-inspect-row">
+          <span class="fed-inspect-label">Project ID & Branch</span>
+          <span class="fed-inspect-value"><code>{{ hcodeProj.id }}</code> · <code>{{ hcodeProj.branch }}</code></span>
+        </div>
+
+        @if (hcode.isLoadingDetails()) {
+          <p class="hcode-message">Loading deployments and attached databases…</p>
+        } @else {
+          @let details = hcode.projectDetails();
+          @if (details) {
+            <div class="fed-inspect-section">
+              <h3>Recent Deployments ({{ details.deployments.length }})</h3>
+              @if (details.deployments.length === 0) {
+                <p>No deployments returned for this project.</p>
+              } @else {
+                <div class="hcode-detail-list">
+                  @for (dep of details.deployments.slice(0, 6); track $index) {
+                    <div class="hcode-detail-row">
+                      <code>{{ readRecordField(dep, 'id', 'deploy') }}</code>
+                      <span>{{ readRecordField(dep, 'status', 'unknown') }}</span>
+                      <span>{{ readRecordField(dep, 'createdAt', '') }}</span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="fed-inspect-section">
+              <h3>Managed Databases ({{ details.databases.length }})</h3>
+              @if (details.databases.length === 0) {
+                <p>No attached PostgreSQL or Redis databases returned.</p>
+              } @else {
+                <div class="hcode-detail-list">
+                  @for (db of details.databases; track $index) {
+                    <div class="hcode-detail-row">
+                      <strong>{{ readRecordField(db, 'name', 'database') }}</strong>
+                      <span>{{ readRecordField(db, 'engine', readRecordField(db, 'type', 'db')) }}</span>
+                      <span>{{ readRecordField(db, 'status', 'active') }}</span>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="fed-inspect-section">
+              <div class="fed-probe-card__head">
+                <h3>Runtime Logs</h3>
+                <button
+                  type="button"
+                  class="fed-filter-btn"
+                  [disabled]="hcode.isLoadingLogs()"
+                  (click)="hcode.loadProjectLogs(hcodeProj.id)"
+                >
+                  {{ hcode.isLoadingLogs() ? 'Loading…' : (hcode.projectLogs() !== null ? 'Refresh Logs' : 'Load Logs') }}
+                </button>
+              </div>
+              @if (hcode.logsError()) {
+                <p class="hcode-message hcode-message--error">{{ hcode.logsError() }}</p>
+              } @else if (hcode.projectLogs() === null) {
+                <p>Fetch recent runtime logs for this HCode project on demand.</p>
+              } @else if (!hcode.projectLogs()) {
+                <p>No log entries returned for this project.</p>
+              } @else {
+                <pre class="hcode-logs-viewer">{{ hcode.projectLogs() }}</pre>
+              }
+            </div>
+          }
+        }
+      </div>
+
+      <div class="fed-inspector-footer">
+        <button
+          type="button"
+          class="primary-flow-btn fed-inspector-launch-btn"
+          [disabled]="hcode.deployingProjectId() === hcodeProj.id"
+          (click)="hcode.triggerDeploy(hcodeProj)"
+        >
+          <span>{{ hcode.deployingProjectId() === hcodeProj.id ? 'Deploying…' : 'Trigger Deployment' }}</span>
+        </button>
+        <button type="button" class="secondary-flow-btn" (click)="hcode.closeProjectInspector()">
+          Close
+        </button>
+      </div>
+    </aside>
+  }
+</section>

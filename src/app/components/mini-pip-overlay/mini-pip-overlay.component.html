@@ -1,0 +1,109 @@
+@if (pip.pipMode() === 'mini') {
+  <aside
+    #panelEl
+    class="mini-pip"
+    [class.is-dragging]="isDragging()"
+    [style.left.px]="pip.miniPipPos()?.x"
+    [style.top.px]="pip.miniPipPos()?.y"
+    [class.is-positioned]="pip.miniPipPos() !== null"
+    aria-label="Floating Mini Picture-in-Picture Companion"
+  >
+    <div
+      class="mini-pip__header"
+      (pointerdown)="onPointerDown($event)"
+      (pointermove)="onPointerMove($event)"
+      (pointerup)="onPointerUp($event)"
+      (pointercancel)="onPointerUp($event)"
+    >
+      <div class="mini-pip__title-group">
+        <span class="mini-pip__title">{{ pip.sourceLabel() }}</span>
+        <span class="mini-pip__meta">{{ pip.aiStatusLabel() }} · {{ pip.timerFormatted() }}</span>
+      </div>
+
+      <div class="mini-pip__actions">
+        <button
+          type="button"
+          class="mini-pip__icon-btn"
+          aria-label="Open PiP Studio"
+          title="Open PiP Studio"
+          (click)="onExpand()"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M12 3h5v5M17 3l-6 6M8 17H3v-5M3 17l6-6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="mini-pip__icon-btn"
+          aria-label="Close Mini PiP"
+          title="Close Mini PiP"
+          (click)="pip.exitPip()"
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mini-pip__stage">
+      <canvas
+        #miniCanvas
+        class="mini-pip__media"
+        [class.is-hidden]="pip.activeSource() !== 'ai' && pip.activeSource() !== 'canvas'"
+        width="640"
+        height="360"
+      ></canvas>
+      <video
+        #miniVideo
+        class="mini-pip__media"
+        [class.is-hidden]="pip.activeSource() === 'ai' || pip.activeSource() === 'canvas'"
+        autoplay
+        playsinline
+        [muted]="pip.isMuted()"
+      ></video>
+    </div>
+
+    <div class="mini-pip__chips">
+      @for (item of quickPrompts; track item.label) {
+        <button
+          type="button"
+          class="mini-pip__chip"
+          [disabled]="pip.aiStatus() === 'thinking'"
+          (click)="onQuickPrompt(item.prompt)"
+        >
+          {{ item.label }}
+        </button>
+      }
+    </div>
+
+    <form class="mini-pip__form" (ngSubmit)="onSubmit()">
+      <button
+        type="button"
+        class="mini-pip__mic"
+        [class.is-listening]="pip.isListening()"
+        [attr.aria-label]="pip.isListening() ? 'Stop voice input' : 'Start voice input'"
+        (click)="pip.toggleMicListening()"
+      >
+        Mic
+      </button>
+      <label for="mini-pip-input" class="sr-only">Ask floating companion</label>
+      <input
+        id="mini-pip-input"
+        type="text"
+        class="mini-pip__input"
+        placeholder="Ask companion…"
+        [formControl]="promptControl"
+        autocomplete="off"
+      />
+      <button
+        type="submit"
+        class="mini-pip__send"
+        [disabled]="pip.aiStatus() === 'thinking'"
+      >
+        Ask
+      </button>
+    </form>
+  </aside>
+}

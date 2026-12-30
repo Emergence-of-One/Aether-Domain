@@ -1,0 +1,345 @@
+:host {
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.donut-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 12px;
+  padding: 0.95rem 1.1rem;
+  box-shadow: var(--shadow-card);
+  transition:
+    transform 250ms ease,
+    box-shadow 250ms ease,
+    border-color 250ms ease;
+}
+
+.donut-panel:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--accent-primary);
+}
+
+.donut-panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.donut-panel__heading-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.donut-panel__title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--text-main);
+}
+
+.donut-panel__subtitle {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-body);
+  letter-spacing: -0.02em;
+}
+
+.donut-panel__header-meta {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.donut-panel__hint {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  letter-spacing: -0.02em;
+}
+
+.donut-reset-btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.35rem 0.8rem;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease-in-out,
+    border-color 150ms ease-in-out,
+    color 150ms ease-in-out;
+}
+
+.donut-reset-btn:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.donut-reset-btn:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.donut-panel__body {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  align-items: center;
+  gap: 1.15rem;
+}
+
+.donut-chart-stage {
+  position: relative;
+  width: 184px;
+  height: 184px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.donut-svg {
+  width: 184px;
+  height: 184px;
+  overflow: visible;
+  display: block;
+}
+
+:host ::ng-deep .donut-slice:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+  padding: 0 2.25rem;
+}
+
+.donut-center__value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  color: var(--text-main);
+}
+
+.donut-center__label {
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-body);
+  letter-spacing: -0.02em;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donut-center__pct {
+  margin-top: 0.1rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.71rem;
+  color: var(--text-muted);
+}
+
+.donut-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  min-width: 0;
+}
+
+.donut-legend-row {
+  width: 100%;
+  text-align: left;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  font-family: var(--font-sans);
+  transition:
+    border-color 250ms ease,
+    box-shadow 250ms ease,
+    background-color 250ms ease,
+    opacity 250ms ease,
+    transform 250ms ease;
+}
+
+.donut-legend-row:hover,
+.donut-legend-row.is-hovered {
+  transform: translateY(-2px);
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-card-hover);
+  background: var(--bg-card);
+}
+
+.donut-legend-row:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.donut-legend-row.is-active {
+  border-color: var(--accent-primary);
+  background: var(--bg-card);
+}
+
+.donut-legend-row.is-dimmed {
+  opacity: 0.52;
+}
+
+.donut-legend-row__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.donut-legend-row__identity {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.donut-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.donut-legend-row__name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-main);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.donut-legend-row__metrics {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  flex-shrink: 0;
+}
+
+.donut-legend-row__count {
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.donut-legend-row__sep {
+  color: var(--text-muted);
+}
+
+.donut-legend-row__pct {
+  color: var(--text-muted);
+  min-width: 2.3rem;
+  text-align: right;
+}
+
+.donut-legend-row__bar-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-hairline);
+  overflow: hidden;
+}
+
+.donut-legend-row__bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 260ms var(--ease-flow);
+}
+
+.donut-security-note {
+  padding-top: 0.25rem;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  letter-spacing: -0.02em;
+}
+
+.donut-empty {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.75rem 0.25rem;
+}
+
+.donut-empty__ring {
+  width: 72px;
+  height: 72px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.donut-empty__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.donut-empty__copy strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.donut-empty__copy span {
+  font-size: 0.82rem;
+  color: var(--text-body);
+}
+
+@media (max-width: 680px) {
+  .donut-panel {
+    padding: 1.1rem 1.15rem;
+  }
+
+  .donut-panel__body {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .donut-panel,
+  .donut-legend-row,
+  .donut-legend-row__bar-fill,
+  .donut-reset-btn {
+    transition: none;
+  }
+
+  .donut-panel:hover,
+  .donut-legend-row:hover,
+  .donut-legend-row.is-hovered {
+    transform: none;
+  }
+}

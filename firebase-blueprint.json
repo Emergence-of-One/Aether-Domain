@@ -1,0 +1,496 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and synced Fresnel UI preferences, strictly isolated to the owning authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address (strictly owner-only PII).",
+          "minLength": 3,
+          "maxLength": 320
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google Sign-In.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "format": "uri",
+          "description": "Profile avatar URL from Google Sign-In.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "theme": {
+          "type": "string",
+          "description": "Synced interface theme preference.",
+          "enum": ["light", "dark"]
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Synced Web Audio UI sound cue preference."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile or preference update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoURL",
+        "theme",
+        "soundEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditRecord": {
+      "title": "AuditRecord",
+      "description": "Cloud-synced Fresnel audit session summary and commit selection state owned by a verified user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique audit session identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this audit record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repoFullName": {
+          "type": "string",
+          "description": "Target repository or domain display name.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "repoUrl": {
+          "type": "string",
+          "description": "Target repository or web URL.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "branch": {
+          "type": "string",
+          "description": "Target git branch name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mode": {
+          "type": "string",
+          "description": "Execution mode for the audit session.",
+          "enum": ["live", "demo"]
+        },
+        "runPhase": {
+          "type": "string",
+          "description": "Audit pass phase (Run 1 static code audit or Run 2 LHR JSON).",
+          "enum": ["static", "lhr"]
+        },
+        "totalCommits": {
+          "type": "integer",
+          "description": "Total number of atomic commits generated in the session."
+        },
+        "selectedCount": {
+          "type": "integer",
+          "description": "Number of commits currently selected for patch/PR inclusion."
+        },
+        "selectedCommitIds": {
+          "type": "array",
+          "description": "Bounded list (max 50) of selected commit IDs."
+        },
+        "categoryBreakdown": {
+          "type": "object",
+          "description": "Fixed-key map of commit counts across performance, accessibility, best-practices, seo, and security."
+        },
+        "prBranch": {
+          "type": "string",
+          "description": "Generated pull request head branch name if PR bundle was created.",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "prTitle": {
+          "type": "string",
+          "description": "Generated pull request title if PR bundle was created.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "savedAtIso": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 display timestamp for session history sorting.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "clientTimestamp": {
+          "type": "integer",
+          "description": "Immutable numeric epoch milliseconds for deterministic cursor-paginated session history queries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest selection or PR metadata update."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "repoFullName",
+        "repoUrl",
+        "branch",
+        "mode",
+        "runPhase",
+        "totalCommits",
+        "selectedCount",
+        "selectedCommitIds",
+        "categoryBreakdown",
+        "prBranch",
+        "prTitle",
+        "savedAtIso",
+        "clientTimestamp",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditCommitRecord": {
+      "title": "AuditCommitRecord",
+      "description": "Individual atomic remediation commit belonging to an AuditRecord subcollection.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Commit identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "auditId": {
+          "type": "string",
+          "description": "Parent audit session ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderIndex": {
+          "type": "integer",
+          "description": "Zero-based display order of the commit inside the audit session."
+        },
+        "sha": {
+          "type": "string",
+          "description": "Short commit hash.",
+          "minLength": 4,
+          "maxLength": 64
+        },
+        "fullSha": {
+          "type": "string",
+          "description": "Full 40-char commit hash.",
+          "minLength": 4,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "description": "Lighthouse/Fresnel audit category.",
+          "enum": ["performance", "accessibility", "best-practices", "seo", "security"]
+        },
+        "categoryLabel": {
+          "type": "string",
+          "description": "Human-readable category badge label.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ruleId": {
+          "type": "string",
+          "description": "Rule or Lighthouse audit identifier.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "description": "Atomic commit headline.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "commitMessage": {
+          "type": "string",
+          "description": "Full conventional git commit message.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "summary": {
+          "type": "string",
+          "description": "Concise technical remediation summary.",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "files": {
+          "type": "array",
+          "description": "Bounded list (max 25) of modified file paths."
+        },
+        "additions": {
+          "type": "integer",
+          "description": "Line additions count."
+        },
+        "deletions": {
+          "type": "integer",
+          "description": "Line deletions count."
+        },
+        "author": {
+          "type": "string",
+          "description": "Commit author string.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "date": {
+          "type": "string",
+          "description": "Commit date string.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "body": {
+          "type": "string",
+          "description": "Extended commit body notes.",
+          "minLength": 0,
+          "maxLength": 4000
+        },
+        "diff": {
+          "type": "string",
+          "description": "Unified git diff patch content.",
+          "minLength": 0,
+          "maxLength": 65000
+        },
+        "securityContext": {
+          "type": "string",
+          "description": "Optional security context label.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "securityPattern": {
+          "type": "string",
+          "description": "Optional security vulnerability pattern.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "lhrAreaImproved": {
+          "type": "string",
+          "description": "Optional LHR area improved description.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "lhrTargetSelector": {
+          "type": "string",
+          "description": "Optional LHR DOM target selector.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "auditId",
+        "ownerUid",
+        "orderIndex",
+        "sha",
+        "fullSha",
+        "category",
+        "categoryLabel",
+        "ruleId",
+        "title",
+        "commitMessage",
+        "summary",
+        "files",
+        "additions",
+        "deletions",
+        "author",
+        "date",
+        "body",
+        "diff",
+        "securityContext",
+        "securityPattern",
+        "lhrAreaImproved",
+        "lhrTargetSelector",
+        "createdAt"
+      ]
+    },
+    "WebhookConfig": {
+      "title": "WebhookConfig",
+      "description": "User-owned CI/CD webhook endpoint configuration and latest delivery telemetry for audit completion notifications.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique webhook configuration identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this webhook configuration.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable webhook endpoint label.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Public HTTPS destination URL (no whitespace, embedded credentials, localhost, loopback, link-local, .local, or .internal hosts).",
+          "minLength": 10,
+          "maxLength": 500,
+          "pattern": "^https://[^\\s]+$"
+        },
+        "provider": {
+          "type": "string",
+          "description": "Payload formatting target for external CI/CD or chat pipelines.",
+          "enum": ["generic", "github-actions", "gitlab-ci", "slack", "discord"]
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether this webhook automatically triggers on matching audit events."
+        },
+        "events": {
+          "type": "array",
+          "description": "Bounded list (1 to 3) of subscribed audit lifecycle event types."
+        },
+        "signingEnabled": {
+          "type": "boolean",
+          "description": "Whether HMAC-SHA256 signature headers are requested on delivery (secrets stay in memory or server env, never persisted in Firestore)."
+        },
+        "repoFilter": {
+          "type": "string",
+          "description": "Optional repository or domain filter; empty string matches all targets.",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "lastDeliveryStatus": {
+          "type": "string",
+          "description": "Outcome of the most recent delivery attempt.",
+          "enum": ["none", "success", "failed"]
+        },
+        "lastDeliveryCode": {
+          "type": "integer",
+          "description": "HTTP status code from the most recent delivery attempt (0 if unsent or network error)."
+        },
+        "lastDeliveryAtIso": {
+          "type": "string",
+          "description": "ISO-8601 timestamp of the most recent delivery attempt.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "lastDeliveryError": {
+          "type": "string",
+          "description": "Truncated sanitized error message if the last delivery failed.",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "deliveryCount": {
+          "type": "integer",
+          "description": "Monotonically incremented (+1 per delivery) total number of recorded delivery attempts for this webhook."
+        },
+        "clientTimestamp": {
+          "type": "integer",
+          "description": "Numeric epoch milliseconds for ordered webhook listing."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest configuration or delivery status update."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "url",
+        "provider",
+        "enabled",
+        "events",
+        "signingEnabled",
+        "repoFilter",
+        "lastDeliveryStatus",
+        "lastDeliveryCode",
+        "lastDeliveryAtIso",
+        "lastDeliveryError",
+        "deliveryCount",
+        "clientTimestamp",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-isolated user profile and UI preferences (PII email strictly protected)."
+    },
+    "/users/{userId}/audits/{auditId}": {
+      "schema": {
+        "$ref": "#/entities/AuditRecord"
+      },
+      "description": "User-owned Fresnel audit session summaries and commit selections."
+    },
+    "/users/{userId}/audits/{auditId}/commits/{commitId}": {
+      "schema": {
+        "$ref": "#/entities/AuditCommitRecord"
+      },
+      "description": "Atomic commit subcollection belonging to a parent AuditRecord."
+    },
+    "/users/{userId}/webhooks/{webhookId}": {
+      "schema": {
+        "$ref": "#/entities/WebhookConfig"
+      },
+      "description": "Owner-isolated CI/CD webhook configurations for audit completion notifications."
+    }
+  }
+}

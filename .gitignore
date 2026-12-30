@@ -1,8 +1,11 @@
 node_modules/
-build/
 dist/
-coverage/
-.DS_Store
-*.log
-.env*
+.angular/
+.env
+.env.*
 !.env.example
+.dev.env.json
+*.zip
+.DS_Store
+.rag_index/
+

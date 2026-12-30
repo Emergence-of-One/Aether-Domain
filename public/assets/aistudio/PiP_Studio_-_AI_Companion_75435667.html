@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PiP Studio - AI Companion</title>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        input[type="range"] {
+            accent-color: #6366f1;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 p-3 sm:p-6">
+
+    <!-- Main App Container -->
+    <div class="max-w-5xl mx-auto space-y-5">
+
+        <!-- Header -->
+        <header class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+            <div class="flex items-center space-x-3">
+                <div class="p-2.5 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 shadow-md">
+                    <i data-lucide="picture-in-picture-2" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-white leading-tight">PiP Studio</h1>
+                    <p class="text-xs text-slate-400">Interactive AI Companion &amp; Picture-in-Picture</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="btnOpenSettings" type="button" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="API Key, Persona, Proxy &amp; Voice Settings" aria-label="Open Settings">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                </button>
+                <span id="pipStatusBadge" class="text-xs font-medium px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                    PiP Ready
+                </span>
+            </div>
+        </header>
+
+        <!-- Main Grid Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+            <!-- Left Column: Video Preview & Controls -->
+            <div class="lg:col-span-2 space-y-4">
+
+                <!-- Preview Stage -->
+                <div id="previewStage" class="relative bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl aspect-video flex items-center justify-center">
+                    <video id="mainVideo" class="w-full h-full object-cover" autoplay playsinline muted></video>
+                    <!-- Live Canvas shown visually for AI Companion & Clock; video element mirrors captureStream for Video PiP -->
+                    <canvas id="demoCanvas" width="1280" height="720" class="w-full h-full object-cover hidden"></canvas>
+
+                    <!-- Source Indicator Pill -->
+                    <div class="absolute top-3 left-3 flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-black/60 backdrop-blur-md border border-white/10 text-xs font-medium pointer-events-none">
+                        <span id="sourceDot" class="w-2 h-2 rounded-full bg-sky-400"></span>
+                        <span id="sourceLabel">AI Companion (PiP Ready)</span>
+                    </div>
+
+                    <!-- Floating Placeholder shown while content lives in Document PiP -->
+                    <div id="inPipNotice" class="hidden absolute inset-0 bg-slate-900/95 flex flex-col items-center justify-center text-center p-6 space-y-2">
+                        <div class="p-3 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-300">
+                            <i data-lucide="picture-in-picture-2" class="w-7 h-7"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-white">Floating in Interactive PiP Window</p>
+                        <p class="text-xs text-slate-400 max-w-xs">You can chat, run quick prompts, and use your mic right inside the floating window.</p>
+                    </div>
+                </div>
+
+                <!-- Primary Action Buttons -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button id="btnTogglePip" type="button" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/20 transition flex items-center justify-center space-x-2 active:scale-[0.98]" title="Shortcut: Alt+P">
+                        <i data-lucide="external-link" class="w-4 h-4"></i>
+                        <span id="pipBtnText">Enter Picture-in-Picture</span>
+                    </button>
+
+                    <button id="btnToggleMute" type="button" class="w-full py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium text-sm transition flex items-center justify-center space-x-2 active:scale-[0.98]" title="Shortcut: Alt+M">
+                        <span id="muteIconWrap" class="inline-flex"><i data-lucide="volume-x" class="w-4 h-4"></i></span>
+                        <span id="muteBtnText">Unmute Video</span>
+                    </button>
+                </div>
+
+                <!-- AI Companion Chat Panel -->
+                <div id="aiChatPanel" class="bg-slate-900 border border-indigo-500/40 rounded-2xl p-4 shadow-lg flex flex-col space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+                            <h3 class="text-sm font-semibold text-white">AI Companion Control</h3>
+                            <span id="historyCountBadge" class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700/80" title="Turns remembered in conversation">0 msgs</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button id="btnCopyReply" type="button" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 hover:border-indigo-500/50 transition flex items-center gap-1" title="Copy last AI reply">
+                                <i data-lucide="copy" class="w-3 h-3"></i>
+                                <span>Copy</span>
+                            </button>
+                            <button id="btnClearChat" type="button" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 hover:border-rose-500/50 hover:text-rose-300 transition flex items-center gap-1" title="Clear conversation memory">
+                                <i data-lucide="trash-2" class="w-3 h-3"></i>
+                                <span>Clear</span>
+                            </button>
+                            <button id="btnToggleVoice" type="button" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 hover:border-indigo-500/50 transition flex items-center gap-1" title="Toggle Spoken Replies">
+                                <i data-lucide="volume-2" class="w-3 h-3"></i>
+                                <span id="voiceToggleLabel">Voice Off</span>
+                            </button>
+                            <span id="aiStateBadge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-indigo-300 border border-indigo-500/30">Idle</span>
+                        </div>
+                    </div>
+
+                    <!-- Quick Prompt Chips -->
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" class="quick-prompt text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition" data-prompt="Give me a quick 1-sentence focus tip.">Focus tip</button>
+                        <button type="button" class="quick-prompt text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition" data-prompt="Tell me a very short clean joke.">Quick joke</button>
+                        <button type="button" class="quick-prompt text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition" data-prompt="Give me a short hype-up sentence.">Motivate me</button>
+                        <button type="button" class="quick-prompt text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 transition" data-prompt="Remind me to drink water and fix my posture.">Posture check</button>
+                    </div>
+
+                    <!-- Theme Picker & Focus Timer Strip -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+                            <span>Theme:</span>
+                            <button type="button" class="theme-btn px-2 py-0.5 rounded-md border border-indigo-500/60 bg-indigo-500/20 text-indigo-200 transition" data-theme="midnight">Midnight</button>
+                            <button type="button" class="theme-btn px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition" data-theme="cyber">Cyber</button>
+                            <button type="button" class="theme-btn px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition" data-theme="sunset">Sunset</button>
+                            <button type="button" class="theme-btn px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition" data-theme="forest">Forest</button>
+                        </div>
+
+                        <!-- Compact Focus Timer Controls -->
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] bg-slate-950/70 border border-slate-800 rounded-lg px-2 py-1">
+                            <span class="text-slate-400 font-medium flex items-center gap-1">
+                                <i data-lucide="timer" class="w-3 h-3 text-indigo-400"></i>
+                                <span id="timerDisplay" class="font-mono text-white tabular-nums">25:00</span>
+                            </span>
+                            <button id="btnTimerToggle" type="button" class="px-2 py-0.5 rounded bg-indigo-600/80 hover:bg-indigo-500 text-white font-medium transition">Start</button>
+                            <button id="btnTimerReset" type="button" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition" title="Reset timer">Reset</button>
+                            <select id="timerPreset" class="bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] text-slate-300 focus:outline-none" aria-label="Focus timer preset">
+                                <option value="25">25m Focus</option>
+                                <option value="5">5m Break</option>
+                                <option value="15">15m Break</option>
+                                <option value="50">50m Deep</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <form id="aiChatForm" class="flex items-center gap-2">
+                        <button type="button" id="btnMicInput" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition shrink-0" title="Speak to AI" aria-label="Voice Input">
+                            <i data-lucide="mic" class="w-4 h-4"></i>
+                        </button>
+                        <input id="aiPromptInput" type="text" placeholder="Ask your floating AI companion anything..." class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition">
+                        <button type="submit" id="aiSendBtn" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition flex items-center space-x-1.5 shrink-0">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                            <span>Ask</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Sidebar: Sources & Activity Log -->
+            <div class="space-y-4">
+
+                <!-- Sources Card -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-2.5">
+                    <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider px-1">Video Sources</h2>
+
+                    <button id="btnSourceAi" type="button" class="w-full p-3 rounded-xl border border-indigo-500/50 bg-indigo-500/10 text-left transition flex items-center space-x-3">
+                        <div class="p-2 rounded-lg bg-indigo-500/20 text-indigo-400">
+                            <i data-lucide="bot" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <div class="text-sm font-semibold text-white">AI Companion (Clippy)</div>
+                            <div class="text-xs text-slate-400">Animated floating AI assistant</div>
+                        </div>
+                    </button>
+
+                    <button id="btnSourceCanvas" type="button" class="w-full p-3 rounded-xl border border-slate-700/80 bg-slate-800/50 hover:bg-slate-800 text-left transition flex items-center space-x-3">
+                        <div class="p-2 rounded-lg bg-slate-700 text-slate-300">
+                            <i data-lucide="sparkles" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <div class="text-sm font-semibold text-white">Live Canvas Clock</div>
+                            <div class="text-xs text-slate-400">Animated clock &amp; timer overlay</div>
+                        </div>
+                    </button>
+
+                    <button id="btnSourceCamera" type="button" class="w-full p-3 rounded-xl border border-slate-700/80 bg-slate-800/50 hover:bg-slate-800 text-left transition flex items-center space-x-3">
+                        <div class="p-2 rounded-lg bg-slate-700 text-slate-300">
+                            <i data-lucide="camera" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <div class="text-sm font-semibold text-white">Webcam Feed</div>
+                            <div class="text-xs text-slate-400">Use your device camera</div>
+                        </div>
+                    </button>
+
+                    <button id="btnSourceScreen" type="button" class="w-full p-3 rounded-xl border border-slate-700/80 bg-slate-800/50 hover:bg-slate-800 text-left transition flex items-center space-x-3">
+                        <div class="p-2 rounded-lg bg-slate-700 text-slate-300">
+                            <i data-lucide="monitor-up" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <div class="text-sm font-semibold text-white">Screen Share</div>
+                            <div class="text-xs text-slate-400">Pin any window, tab, or screen</div>
+                        </div>
+                    </button>
+
+                    <label class="w-full p-3 rounded-xl border border-slate-700/80 bg-slate-800/50 hover:bg-slate-800 text-left transition flex items-center space-x-3 cursor-pointer">
+                        <div class="p-2 rounded-lg bg-slate-700 text-slate-300">
+                            <i data-lucide="upload" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <div class="text-sm font-semibold text-white">Local Video File</div>
+                            <div class="text-xs text-slate-400">Load MP4 / WebM from device</div>
+                        </div>
+                        <input id="fileInput" type="file" accept="video/*" class="hidden">
+                    </label>
+                </div>
+
+                <!-- Activity Log -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-2">
+                    <div class="flex items-center justify-between px-1">
+                        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider">Activity Log</h2>
+                        <div class="flex items-center gap-2">
+                            <button id="btnExportLog" type="button" class="text-[11px] text-slate-400 hover:text-indigo-300 transition">Copy Log</button>
+                            <button id="btnClearLog" type="button" class="text-[11px] text-slate-500 hover:text-slate-300 transition">Clear</button>
+                        </div>
+                    </div>
+                    <div id="activityLog" class="h-44 overflow-y-auto space-y-1.5 text-xs text-slate-400 font-mono bg-slate-950/60 border border-slate-800/80 rounded-xl p-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                    <i data-lucide="settings-2" class="w-4 h-4 text-indigo-400"></i>
+                    AI Companion Settings
+                </h3>
+                <button id="btnCloseSettings" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 transition" aria-label="Close Settings">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Connection Section -->
+            <div class="space-y-3 border-b border-slate-800 pb-4">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Connection &amp; Model</div>
+
+                <div class="space-y-1.5">
+                    <label for="apiKeyInput" class="block text-xs font-medium text-slate-300">Gemini API Key (saved locally on this device)</label>
+                    <input id="apiKeyInput" type="password" placeholder="AIza..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition">
+                </div>
+
+                <div class="space-y-1.5">
+                    <label for="proxyUrlInput" class="block text-xs font-medium text-slate-300">Optional Proxy Endpoint URL (for public hosting)</label>
+                    <input id="proxyUrlInput" type="url" placeholder="https://your-worker.example.com/chat" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition">
+                    <p class="text-[11px] text-slate-500">When set, requests POST JSON <code>{ model, contents, systemInstruction }</code> to this URL instead of exposing a key in the browser.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="space-y-1.5">
+                        <label for="modelSelect" class="block text-xs font-medium text-slate-300">Gemini Model</label>
+                        <select id="modelSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 transition">
+                            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+                            <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button id="btnTestConnection" type="button" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition flex items-center justify-center gap-1.5">
+                            <i data-lucide="wifi" class="w-3.5 h-3.5 text-indigo-400"></i>
+                            <span>Test Connection</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="connectionTestStatus" class="hidden text-xs px-3 py-2 rounded-lg border"></div>
+            </div>
+
+            <!-- Persona Section -->
+            <div class="space-y-2.5 border-b border-slate-800 pb-4">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Companion Persona</div>
+                <select id="personaSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 transition">
+                    <option value="concise">Concise Assistant (default)</option>
+                    <option value="coach">Focus Coach</option>
+                    <option value="study">Study Buddy</option>
+                    <option value="hype">Hype Partner</option>
+                    <option value="custom">Custom Instructions</option>
+                </select>
+                <textarea id="systemPromptInput" rows="2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition resize-none" placeholder="Custom instructions for your companion..."></textarea>
+            </div>
+
+            <!-- Voice Tuning Section -->
+            <div class="space-y-2.5">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Voice Output</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="space-y-1.5">
+                        <label for="voiceSelect" class="block text-xs font-medium text-slate-300">Voice</label>
+                        <select id="voiceSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500 transition">
+                            <option value="">System Default</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1.5">
+                        <label for="voiceRateInput" class="flex items-center justify-between text-xs font-medium text-slate-300">
+                            <span>Speed</span>
+                            <span id="voiceRateLabel" class="font-mono text-indigo-300">1.05x</span>
+                        </label>
+                        <input id="voiceRateInput" type="range" min="0.7" max="1.5" step="0.05" value="1.05" class="w-full mt-2">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                <button id="btnClearApiKey" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">Clear Key</button>
+                <div class="flex items-center gap-2">
+                    <button id="btnCancelSettings" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">Cancel</button>
+                    <button id="btnSaveSettings" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">Save Settings</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast Message Container -->
+    <div id="toastContainer" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // Safe localStorage helpers
+        function readStorage(key, fallback = '') {
+            try {
+                const value = localStorage.getItem(key);
+                return value !== null ? value : fallback;
+            } catch (_) {
+                return fallback;
+            }
+        }
+        function writeStorage(key, value) {
+            try { localStorage.setItem(key, value); } catch (_) {}
+        }
+        function removeStorage(key) {
+            try { localStorage.removeItem(key); } catch (_) {}
+        }
+
+        // Clipboard helper with execCommand fallback
+        async function copyText(text) {
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                }
+            } catch (_) {}
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                return ok;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function refreshIcons() {
+            if (window.lucide) lucide.createIcons();
+        }
+        refreshIcons();
+
+        // DOM Elements
+        const previewStage = document.getElementById('previewStage');
+        const mainVideo = document.getElementById('mainVideo');
+        const demoCanvas = document.getElementById('demoCanvas');
+        const ctx = demoCanvas.getContext('2d');
+        const inPipNotice = document.getElementById('inPipNotice');
+
+        const btnTogglePip = document.getElementById('btnTogglePip');
+        const pipBtnText = document.getElementById('pipBtnText');
+        const pipStatusBadge = document.getElementById('pipStatusBadge');
+        const btnToggleMute = document.getElementById('btnToggleMute');
+        const muteBtnText = document.getElementById('muteBtnText');
+        const muteIconWrap = document.getElementById('muteIconWrap');
+
+        const btnSourceAi = document.getElementById('btnSourceAi');
+        const btnSourceCanvas = document.getElementById('btnSourceCanvas');
+        const btnSourceCamera = document.getElementById('btnSourceCamera');
+        const btnSourceScreen = document.getElementById('btnSourceScreen');
+        const fileInput = document.getElementById('fileInput');
+
+        const sourceLabel = document.getElementById('sourceLabel');
+        const sourceDot = document.getElementById('sourceDot');
+        const aiChatPanel = document.getElementById('aiChatPanel');
+        const aiChatForm = document.getElementById('aiChatForm');
+        const aiPromptInput = document.getElementById('aiPromptInput');
+        const aiStateBadge = document.getElementById('aiStateBadge');
+        const historyCountBadge = document.getElementById('historyCountBadge');
+        const btnCopyReply = document.getElementById('btnCopyReply');
+        const btnClearChat = document.getElementById('btnClearChat');
+        const btnToggleVoice = document.getElementById('btnToggleVoice');
+        const voiceToggleLabel = document.getElementById('voiceToggleLabel');
+        const btnMicInput = document.getElementById('btnMicInput');
+
+        const timerDisplay = document.getElementById('timerDisplay');
+        const btnTimerToggle = document.getElementById('btnTimerToggle');
+        const btnTimerReset = document.getElementById('btnTimerReset');
+        const timerPreset = document.getElementById('timerPreset');
+
+        const btnOpenSettings = document.getElementById('btnOpenSettings');
+        const btnCloseSettings = document.getElementById('btnCloseSettings');
+        const btnCancelSettings = document.getElementById('btnCancelSettings');
+        const settingsModal = document.getElementById('settingsModal');
+        const apiKeyInput = document.getElementById('apiKeyInput');
+        const proxyUrlInput = document.getElementById('proxyUrlInput');
+        const modelSelect = document.getElementById('modelSelect');
+        const btnTestConnection = document.getElementById('btnTestConnection');
+        const connectionTestStatus = document.getElementById('connectionTestStatus');
+        const personaSelect = document.getElementById('personaSelect');
+        const systemPromptInput = document.getElementById('systemPromptInput');
+        const voiceSelect = document.getElementById('voiceSelect');
+        const voiceRateInput = document.getElementById('voiceRateInput');
+        const voiceRateLabel = document.getElementById('voiceRateLabel');
+        const btnSaveSettings = document.getElementById('btnSaveSettings');
+        const btnClearApiKey = document.getElementById('btnClearApiKey');
+
+        const btnClearLog = document.getElementById('btnClearLog');
+        const btnExportLog = document.getElementById('btnExportLog');
+        const activityLog = document.getElementById('activityLog');
+
+        // Persona Presets
+        const personaPresets = {
+            concise: "You are a friendly, concise floating AI companion inside a tiny Picture-in-Picture window. Reply in 1 to 2 very short sentences (max 22 words) so it fits cleanly inside a speech bubble.",
+            coach: "You are a calm, practical focus coach inside a floating companion window. Give direct, actionable advice in 1 to 2 short sentences (max 22 words).",
+            study: "You are a clear, encouraging study buddy inside a floating window. Explain concepts simply in 1 to 2 crisp sentences (max 24 words).",
+            hype: "You are an upbeat, supportive hype partner inside a floating window. Keep the user energized in 1 to 2 short punchy sentences (max 20 words)."
+        };
+
+        // App State
+        let activeSource = 'ai'; // 'ai' | 'canvas' | 'camera' | 'screen' | 'file'
+        let currentStream = null;
+        let canvasAnimationId = null;
+        let uploadedObjectUrl = null;
+        let speakingResetTimer = null;
+        let docPipWindow = null;
+        let docPipCanvasEl = null;
+        let docPipTimerEl = null;
+        let docPipStatusEl = null;
+        let angle = 0;
+
+        // AI Companion State & Multi-Turn Memory
+        const MAX_HISTORY_MESSAGES = 24; // 12 user+model pairs
+        let chatHistory = [];
+        let aiStatus = 'idle'; // 'idle' | 'thinking' | 'speaking'
+        const DEFAULT_GREETING = "Hi! I'm your floating AI companion. Ask me anything!";
+        let aiMessage = DEFAULT_GREETING;
+        let lastAiReply = DEFAULT_GREETING;
+        let blinkTimer = 0;
+
+        // Persisted Preferences
+        let userApiKey = readStorage('pip_studio_gemini_key', '');
+        let proxyUrl = readStorage('pip_studio_proxy_url', '');
+        let selectedModel = readStorage('pip_studio_model', 'gemini-2.5-flash');
+        let selectedPersona = readStorage('pip_studio_persona', 'concise');
+        let systemPrompt = readStorage('pip_studio_system_prompt', personaPresets.concise);
+        let voiceEnabled = readStorage('pip_studio_voice_enabled', 'false') === 'true';
+        let selectedVoiceURI = readStorage('pip_studio_voice_uri', '');
+        let voiceRate = parseFloat(readStorage('pip_studio_voice_rate', '1.05')) || 1.05;
+
+        let recognition = null;
+        let isListening = false;
+
+        // Focus Timer State
+        let timerTotalSeconds = 25 * 60;
+        let timerRemainingSeconds = 25 * 60;
+        let timerRunning = false;
+        let timerIntervalId = null;
+
+        // Visual Themes
+        const themes = {
+            midnight: { bg1: '#0f172a', bg2: '#1e1b4b', accent: '#38bdf8', header: '#818cf8', border: 'rgba(99, 102, 241, 0.6)', glow: 'rgba(99, 102, 241, 0.35)' },
+            cyber: { bg1: '#09090b', bg2: '#2e1065', accent: '#22d3ee', header: '#e879f9', border: 'rgba(232, 121, 249, 0.6)', glow: 'rgba(34, 211, 238, 0.35)' },
+            sunset: { bg1: '#1c1917', bg2: '#4c0519', accent: '#fb923c', header: '#fda4af', border: 'rgba(251, 146, 60, 0.6)', glow: 'rgba(244, 63, 94, 0.35)' },
+            forest: { bg1: '#052e16', bg2: '#0f172a', accent: '#4ade80', header: '#86efac', border: 'rgba(74, 222, 128, 0.6)', glow: 'rgba(52, 211, 153, 0.35)' }
+        };
+        const savedTheme = readStorage('pip_studio_theme', 'midnight');
+        let currentTheme = themes[savedTheme] ? savedTheme : 'midnight';
+
+        // Built-in fallback replies when no Gemini API key or proxy is configured
+        const fallbackReplies = [
+            { match: /focus|tip/i, reply: "Pick one single task for the next 20 minutes and close every unrelated tab." },
+            { match: /joke/i, reply: "Why do programmers prefer dark mode? Because light attracts bugs!" },
+            { match: /motivat|hype/i, reply: "You've got this—small steady steps right now turn into huge wins later." },
+            { match: /water|posture|remind/i, reply: "Quick check: unclench your jaw, drop your shoulders, and take a sip of water." },
+            { match: /time/i, reply: () => `It's ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} right now.` },
+            { match: /shorter|summary/i, reply: () => lastAiReply.split(/[.!?]/)[0].trim() + '.' },
+            { match: /hello|hi|hey/i, reply: "Hey there! Add a Gemini key or proxy URL in Settings anytime for full AI chat." }
+        ];
+
+        function getFallbackReply(prompt) {
+            for (const entry of fallbackReplies) {
+                if (entry.match.test(prompt)) {
+                    return typeof entry.reply === 'function' ? entry.reply() : entry.reply;
+                }
+            }
+            return "Add your Gemini API key or proxy URL in Settings (gear icon) for live AI replies!";
+        }
+
+        function addLog(message) {
+            if (!activityLog) return;
+            const entry = document.createElement('div');
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            entry.textContent = `[${time}] ${message}`;
+            activityLog.prepend(entry);
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const bg = type === 'error' ? 'bg-rose-600' : 'bg-slate-800 border border-slate-700';
+            toast.className = `${bg} text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-xl transition-opacity duration-300`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function formatTimer(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function updateTimerUI() {
+            const formatted = formatTimer(timerRemainingSeconds);
+            timerDisplay.textContent = formatted;
+            btnTimerToggle.textContent = timerRunning ? 'Pause' : 'Start';
+            if (docPipTimerEl) docPipTimerEl.textContent = formatted;
+        }
+
+        function pauseTimer() {
+            timerRunning = false;
+            if (timerIntervalId) {
+                clearInterval(timerIntervalId);
+                timerIntervalId = null;
+            }
+            updateTimerUI();
+        }
+
+        function startTimer() {
+            if (timerRunning) return;
+            if (timerRemainingSeconds <= 0) timerRemainingSeconds = timerTotalSeconds;
+            timerRunning = true;
+            updateTimerUI();
+            timerIntervalId = setInterval(() => {
+                timerRemainingSeconds = Math.max(0, timerRemainingSeconds - 1);
+                updateTimerUI();
+                if (timerRemainingSeconds === 0) {
+                    pauseTimer();
+                    const mins = Math.round(timerTotalSeconds / 60);
+                    const doneMsg = mins <= 15
+                        ? "Break's over! Ready to jump back into focus?"
+                        : `Nice work! ${mins}-minute focus session complete. Time for a quick break.`;
+                    showToast(doneMsg);
+                    addLog(`Timer complete (${mins}m).`);
+                    showCompanionReply(doneMsg);
+                }
+            }, 1000);
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            const mins = parseInt(timerPreset.value, 10) || 25;
+            timerTotalSeconds = mins * 60;
+            timerRemainingSeconds = timerTotalSeconds;
+            updateTimerUI();
+        }
+
+        btnTimerToggle.addEventListener('click', () => {
+            if (timerRunning) {
+                pauseTimer();
+                addLog('Focus timer paused.');
+            } else {
+                startTimer();
+                addLog(`Focus timer started (${formatTimer(timerRemainingSeconds)}).`);
+            }
+        });
+        btnTimerReset.addEventListener('click', () => {
+            resetTimer();
+            addLog('Focus timer reset.');
+        });
+        timerPreset.addEventListener('change', () => {
+            resetTimer();
+            addLog(`Timer preset set to ${timerPreset.value}m.`);
+        });
+
+        function showCanvasVisual(show) {
+            if (show) {
+                demoCanvas.classList.remove('hidden');
+                mainVideo.className = 'w-full h-full object-cover absolute inset-0 opacity-0 pointer-events-none';
+            } else {
+                demoCanvas.classList.add('hidden');
+                mainVideo.className = 'w-full h-full object-cover';
+            }
+        }
+
+        function stopCurrentMedia() {
+            if (canvasAnimationId) {
+                cancelAnimationFrame(canvasAnimationId);
+                canvasAnimationId = null;
+            }
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
+            if (uploadedObjectUrl) {
+                URL.revokeObjectURL(uploadedObjectUrl);
+                uploadedObjectUrl = null;
+            }
+        }
+
+        function updateSourceButtonsUI(selected) {
+            const reset = 'w-full p-3 rounded-xl border border-slate-700/80 bg-slate-800/50 hover:bg-slate-800 text-left transition flex items-center space-x-3';
+            const active = 'w-full p-3 rounded-xl border border-indigo-500/50 bg-indigo-500/10 text-left transition flex items-center space-x-3';
+            btnSourceAi.className = selected === 'ai' ? active : reset;
+            btnSourceCanvas.className = selected === 'canvas' ? active : reset;
+            btnSourceCamera.className = selected === 'camera' ? active : reset;
+            btnSourceScreen.className = selected === 'screen' ? active : reset;
+            aiChatPanel.style.display = selected === 'ai' ? 'flex' : 'none';
+        }
+
+        function syncThemeButtonsUI() {
+            document.querySelectorAll('.theme-btn').forEach(b => {
+                const isActive = b.getAttribute('data-theme') === currentTheme;
+                b.className = isActive
+                    ? 'theme-btn px-2 py-0.5 rounded-md border border-indigo-500/60 bg-indigo-500/20 text-indigo-200 transition'
+                    : 'theme-btn px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+            });
+        }
+
+        function syncVoiceToggleUI() {
+            voiceToggleLabel.textContent = voiceEnabled ? 'Voice On' : 'Voice Off';
+            btnToggleVoice.className = voiceEnabled
+                ? 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/50 transition flex items-center gap-1'
+                : 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 hover:border-indigo-500/50 transition flex items-center gap-1';
+        }
+
+        function syncHistoryBadge() {
+            const count = chatHistory.length;
+            historyCountBadge.textContent = `${count} ${count === 1 ? 'msg' : 'msgs'}`;
+        }
+
+        function syncPipStatusUI(isActive, modeLabel = 'PiP Active') {
+            if (isActive) {
+                pipBtnText.textContent = 'Exit Picture-in-Picture';
+                pipStatusBadge.textContent = modeLabel;
+                pipStatusBadge.className = 'text-xs font-medium px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+            } else {
+                pipBtnText.textContent = 'Enter Picture-in-Picture';
+                pipStatusBadge.textContent = 'PiP Ready';
+                pipStatusBadge.className = 'text-xs font-medium px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+            }
+        }
+
+        // Dynamic canvas text wrapping with ellipsis truncation
+        function wrapCanvasText(context, text, x, y, maxWidth, lineHeight, maxLines = 4) {
+            const paragraphs = String(text || '').split(/\n+/);
+            const lines = [];
+            let truncated = false;
+
+            outer: for (let p = 0; p < paragraphs.length; p++) {
+                const words = paragraphs[p].trim().split(/\s+/).filter(Boolean);
+                if (words.length === 0) continue;
+                let line = words[0];
+
+                for (let n = 1; n < words.length; n++) {
+                    const testLine = line + ' ' + words[n];
+                    if (context.measureText(testLine).width > maxWidth) {
+                        lines.push(line);
+                        if (lines.length === maxLines) {
+                            truncated = true;
+                            break outer;
+                        }
+                        line = words[n];
+                    } else {
+                        line = testLine;
+                    }
+                }
+                lines.push(line);
+                if (lines.length === maxLines && p < paragraphs.length - 1) {
+                    truncated = true;
+                    break;
+                }
+            }
+
+            if (truncated && lines.length > 0) {
+                let last = lines[lines.length - 1].replace(/[.,;:!?]*$/, '');
+                while (last.length > 0 && context.measureText(last + '…').width > maxWidth) {
+                    last = last.slice(0, -1).trimEnd();
+                }
+                lines[lines.length - 1] = last + '…';
+            }
+
+            lines.forEach((l, i) => {
+                context.fillText(l, x, y + i * lineHeight);
+            });
+        }
+
+        // Mirror canvas frame into Document PiP window canvas when open
+        function mirrorToDocPip() {
+            if (docPipWindow && !docPipWindow.closed && docPipCanvasEl) {
+                const dCtx = docPipCanvasEl.getContext('2d');
+                if (dCtx) dCtx.drawImage(demoCanvas, 0, 0, docPipCanvasEl.width, docPipCanvasEl.height);
+            }
+        }
+
+        // Renderer 1: Animated AI Companion
+        function drawAiCompanion() {
+            const w = demoCanvas.width;
+            const h = demoCanvas.height;
+            const theme = themes[currentTheme] || themes.midnight;
+
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, theme.bg1);
+            grad.addColorStop(1, theme.bg2);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            const bob = Math.sin(angle * 2) * (aiStatus === 'speaking' ? 14 : 8);
+            const avatarX = 270;
+            const avatarY = h / 2 + 20 + bob;
+
+            const glow = ctx.createRadialGradient(avatarX, avatarY, 20, avatarX, avatarY, 210);
+            if (aiStatus === 'thinking') {
+                glow.addColorStop(0, 'rgba(250, 204, 21, 0.35)');
+            } else if (aiStatus === 'speaking') {
+                glow.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+            } else {
+                glow.addColorStop(0, theme.glow);
+            }
+            glow.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(avatarX, avatarY, 210, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.save();
+            ctx.translate(avatarX, avatarY);
+
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.moveTo(0, -110);
+            ctx.lineTo(0, -155);
+            ctx.stroke();
+
+            ctx.fillStyle = aiStatus === 'thinking' ? '#facc15' : theme.accent;
+            ctx.beginPath();
+            ctx.arc(0, -165, 16, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.roundRect(-115, -115, 230, 200, 60);
+            ctx.fill();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.roundRect(-90, -85, 180, 140, 38);
+            ctx.fill();
+
+            blinkTimer = (blinkTimer + 1) % 180;
+            const isBlinking = blinkTimer > 170;
+
+            ctx.fillStyle = aiStatus === 'thinking' ? '#facc15' : theme.accent;
+            if (isBlinking) {
+                ctx.fillRect(-55, -25, 36, 8);
+                ctx.fillRect(19, -25, 36, 8);
+            } else if (aiStatus === 'thinking') {
+                ctx.beginPath();
+                ctx.arc(-37, -38, 16, 0, Math.PI * 2);
+                ctx.arc(37, -38, 16, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.beginPath();
+                ctx.roundRect(-55, -48, 36, 48, 16);
+                ctx.roundRect(19, -48, 36, 48, 16);
+                ctx.fill();
+            }
+
+            ctx.strokeStyle = aiStatus === 'thinking' ? '#facc15' : theme.accent;
+            ctx.lineWidth = 7;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            if (aiStatus === 'speaking') {
+                const mouthOpen = Math.abs(Math.sin(angle * 8)) * 14 + 4;
+                ctx.ellipse(0, 24, 22, mouthOpen, 0, 0, Math.PI * 2);
+            } else if (aiStatus === 'thinking') {
+                ctx.moveTo(-18, 26);
+                ctx.lineTo(18, 26);
+            } else {
+                ctx.arc(0, 14, 22, 0.2 * Math.PI, 0.8 * Math.PI);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            // Speech Bubble
+            const bubbleX = 460;
+            const bubbleY = 160;
+            const bubbleW = 740;
+            const bubbleH = 400;
+
+            ctx.fillStyle = 'rgba(30, 41, 59, 0.92)';
+            ctx.strokeStyle = aiStatus === 'thinking' ? 'rgba(250, 204, 21, 0.6)' : theme.border;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.roundRect(bubbleX, bubbleY, bubbleW, bubbleH, 40);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(30, 41, 59, 0.92)';
+            ctx.beginPath();
+            ctx.moveTo(bubbleX, h / 2 - 20);
+            ctx.lineTo(bubbleX - 38, h / 2 + 10);
+            ctx.lineTo(bubbleX, h / 2 + 35);
+            ctx.closePath();
+            ctx.fill();
+
+            // Bubble Header
+            ctx.textAlign = 'left';
+            ctx.fillStyle = aiStatus === 'thinking' ? '#facc15' : theme.header;
+            ctx.font = 'bold 28px Inter, sans-serif';
+            const headerLabel = aiStatus === 'thinking' ? 'THINKING...' : aiStatus === 'speaking' ? 'AI ASSISTANT' : 'READY TO HELP';
+            ctx.fillText(headerLabel, bubbleX + 50, bubbleY + 72);
+
+            // Live Timer Pill inside Speech Bubble when running or paused mid-session
+            if (timerRunning || timerRemainingSeconds !== timerTotalSeconds) {
+                const pillText = `⏱ ${formatTimer(timerRemainingSeconds)}`;
+                ctx.font = '600 24px Inter, sans-serif';
+                const pw = ctx.measureText(pillText).width + 36;
+                ctx.fillStyle = timerRunning ? 'rgba(99, 102, 241, 0.28)' : 'rgba(148, 163, 184, 0.18)';
+                ctx.strokeStyle = timerRunning ? 'rgba(129, 140, 248, 0.6)' : 'rgba(148, 163, 184, 0.4)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(bubbleX + bubbleW - pw - 42, bubbleY + 40, pw, 42, 21);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = timerRunning ? '#e0e7ff' : '#cbd5e1';
+                ctx.textAlign = 'center';
+                ctx.fillText(pillText, bubbleX + bubbleW - pw / 2 - 42, bubbleY + 69);
+                ctx.textAlign = 'left';
+            }
+
+            // Dynamic font size so longer responses stay legible
+            const msgLen = String(aiMessage).length;
+            const fontSize = msgLen > 120 ? 30 : msgLen > 75 ? 34 : 40;
+            const lineHeight = msgLen > 120 ? 44 : msgLen > 75 ? 48 : 56;
+            const maxLines = msgLen > 120 ? 5 : 4;
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = `500 ${fontSize}px Inter, sans-serif`;
+            wrapCanvasText(ctx, aiMessage, bubbleX + 50, bubbleY + 148, bubbleW - 100, lineHeight, maxLines);
+
+            // Clock Footer
+            ctx.textAlign = 'right';
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+            ctx.font = '500 24px Inter, sans-serif';
+            ctx.fillText(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), w - 60, h - 45);
+
+            mirrorToDocPip();
+            angle += 0.03;
+            canvasAnimationId = requestAnimationFrame(drawAiCompanion);
+        }
+
+        // Renderer 2: Live Canvas Clock
+        function drawClockCanvas() {
+            const w = demoCanvas.width;
+            const h = demoCanvas.height;
+
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, '#09090b');
+            grad.addColorStop(0.5, '#1e1b4b');
+            grad.addColorStop(1, '#0f172a');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            const orb1X = w * 0.3 + Math.sin(angle) * 140;
+            const orb1Y = h * 0.4 + Math.cos(angle * 0.8) * 90;
+            const glow1 = ctx.createRadialGradient(orb1X, orb1Y, 10, orb1X, orb1Y, 260);
+            glow1.addColorStop(0, 'rgba(56, 189, 248, 0.3)');
+            glow1.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = glow1;
+            ctx.fillRect(0, 0, w, h);
+
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString([], { hour12: false });
+            const dateStr = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
+
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 110px Inter, sans-serif';
+            ctx.fillText(timeStr, w / 2, h / 2 + 10);
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '500 32px Inter, sans-serif';
+            ctx.fillText(dateStr, w / 2, h / 2 + 70);
+
+            if (timerRunning || timerRemainingSeconds !== timerTotalSeconds) {
+                ctx.fillStyle = timerRunning ? '#818cf8' : '#64748b';
+                ctx.font = '600 30px Inter, sans-serif';
+                ctx.fillText(`Focus Timer: ${formatTimer(timerRemainingSeconds)}`, w / 2, h / 2 + 132);
+            }
+
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.5)';
+            ctx.font = '600 20px Inter, sans-serif';
+            ctx.fillText('PIP STUDIO • LIVE CANVAS STREAM', w / 2, h - 45);
+
+            mirrorToDocPip();
+            angle += 0.015;
+            canvasAnimationId = requestAnimationFrame(drawClockCanvas);
+        }
+
+        function attachCanvasStream(label) {
+            showCanvasVisual(true);
+            if (typeof demoCanvas.captureStream === 'function') {
+                try {
+                    currentStream = demoCanvas.captureStream(30);
+                    mainVideo.srcObject = currentStream;
+                    mainVideo.src = '';
+                    mainVideo.play().catch(() => {});
+                    addLog(`Switched to ${label}.`);
+                    return;
+                } catch (err) {
+                    addLog('Stream fallback active: ' + err.message);
+                }
+            }
+            addLog(`Switched to ${label} (direct canvas mode).`);
+        }
+
+        // Source Starters
+        function startAiCompanionStream() {
+            activeSource = 'ai';
+            stopCurrentMedia();
+            updateSourceButtonsUI('ai');
+            sourceLabel.textContent = 'AI Companion (PiP Ready)';
+            sourceDot.className = 'w-2 h-2 rounded-full bg-sky-400';
+            drawAiCompanion();
+            attachCanvasStream('AI Companion mode');
+        }
+
+        function startCanvasStream() {
+            activeSource = 'canvas';
+            stopCurrentMedia();
+            updateSourceButtonsUI('canvas');
+            sourceLabel.textContent = 'Live Canvas Clock';
+            sourceDot.className = 'w-2 h-2 rounded-full bg-indigo-400';
+            drawClockCanvas();
+            attachCanvasStream('Live Canvas Clock');
+        }
+
+        async function startCameraStream() {
+            activeSource = 'camera';
+            stopCurrentMedia();
+            updateSourceButtonsUI('camera');
+            showCanvasVisual(false);
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast('Camera API is not available in this browser.', 'error');
+                addLog('Camera API unavailable.');
+                startAiCompanionStream();
+                return;
+            }
+            try {
+                currentStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                mainVideo.srcObject = currentStream;
+                mainVideo.src = '';
+                await mainVideo.play();
+                sourceLabel.textContent = 'Live Webcam Feed';
+                sourceDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                addLog('Webcam feed started.');
+            } catch (err) {
+                showToast('Camera access denied or unavailable.', 'error');
+                addLog('Camera error: ' + err.message);
+                startAiCompanionStream();
+            }
+        }
+
+        async function startScreenShareStream() {
+            activeSource = 'screen';
+            stopCurrentMedia();
+            updateSourceButtonsUI('screen');
+            showCanvasVisual(false);
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+                showToast('Screen sharing is not supported in this browser.', 'error');
+                addLog('Screen share API unavailable.');
+                startAiCompanionStream();
+                return;
+            }
+            try {
+                currentStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+                const track = currentStream.getVideoTracks()[0];
+                if (track) {
+                    track.addEventListener('ended', () => {
+                        addLog('Screen sharing ended.');
+                        startAiCompanionStream();
+                    });
+                }
+                mainVideo.srcObject = currentStream;
+                mainVideo.src = '';
+                await mainVideo.play();
+                sourceLabel.textContent = 'Live Screen Share';
+                sourceDot.className = 'w-2 h-2 rounded-full bg-purple-400';
+                addLog('Screen sharing started.');
+            } catch (err) {
+                showToast('Screen sharing canceled or unavailable.', 'error');
+                addLog('Screen share error: ' + err.message);
+                startAiCompanionStream();
+            }
+        }
+
+        // Source Event Listeners
+        btnSourceAi.addEventListener('click', startAiCompanionStream);
+        btnSourceCanvas.addEventListener('click', startCanvasStream);
+        btnSourceCamera.addEventListener('click', startCameraStream);
+        btnSourceScreen.addEventListener('click', startScreenShareStream);
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            activeSource = 'file';
+            stopCurrentMedia();
+            updateSourceButtonsUI('file');
+            showCanvasVisual(false);
+            uploadedObjectUrl = URL.createObjectURL(file);
+            mainVideo.srcObject = null;
+            mainVideo.src = uploadedObjectUrl;
+            mainVideo.play().catch(() => {});
+            sourceLabel.textContent = file.name;
+            sourceDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+            addLog(`Loaded video file: ${file.name}`);
+            fileInput.value = '';
+        });
+
+        // Interactive Document Picture-in-Picture
+        async function openDocumentPip() {
+            const pipWin = await window.documentPictureInPicture.requestWindow({
+                width: 420,
+                height: 360
+            });
+            docPipWindow = pipWin;
+
+            // Minimal self-contained styles for the floating window
+            const style = pipWin.document.createElement('style');
+            style.textContent = `
+                * { box-sizing: border-box; font-family: Inter, system-ui, sans-serif; }
+                body { margin: 0; background: #020617; color: #f8fafc; display: flex; flex-direction: column; height: 100vh; padding: 8px; gap: 8px; }
+                .stage { position: relative; flex: 1; background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+                canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+                .meta { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #94a3b8; padding: 0 2px; }
+                .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+                .chip { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 8px; padding: 4px 8px; font-size: 11px; cursor: pointer; }
+                .chip:hover { background: #334155; }
+                form { display: flex; gap: 6px; }
+                input { flex: 1; min-width: 0; background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 10px; padding: 8px 10px; font-size: 12px; outline: none; }
+                input:focus { border-color: #6366f1; }
+                button.send { background: #4f46e5; color: #fff; border: none; border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer; }
+                button.mic { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 10px; padding: 8px 10px; font-size: 12px; cursor: pointer; }
+            `;
+            pipWin.document.head.appendChild(style);
+
+            const stage = pipWin.document.createElement('div');
+            stage.className = 'stage';
+            docPipCanvasEl = pipWin.document.createElement('canvas');
+            docPipCanvasEl.width = 640;
+            docPipCanvasEl.height = 360;
+            stage.appendChild(docPipCanvasEl);
+            pipWin.document.body.appendChild(stage);
+
+            const meta = pipWin.document.createElement('div');
+            meta.className = 'meta';
+            docPipStatusEl = pipWin.document.createElement('span');
+            docPipStatusEl.textContent = aiStateBadge.textContent;
+            docPipTimerEl = pipWin.document.createElement('span');
+            docPipTimerEl.textContent = formatTimer(timerRemainingSeconds);
+            meta.appendChild(docPipStatusEl);
+            meta.appendChild(docPipTimerEl);
+            pipWin.document.body.appendChild(meta);
+
+            const chips = pipWin.document.createElement('div');
+            chips.className = 'chips';
+            [
+                ['Focus tip', 'Give me a quick 1-sentence focus tip.'],
+                ['Joke', 'Tell me a very short clean joke.'],
+                ['Motivate', 'Give me a short hype-up sentence.']
+            ].forEach(([label, promptText]) => {
+                const c = pipWin.document.createElement('button');
+                c.type = 'button';
+                c.className = 'chip';
+                c.textContent = label;
+                c.addEventListener('click', () => submitAiPrompt(promptText));
+                chips.appendChild(c);
+            });
+            pipWin.document.body.appendChild(chips);
+
+            const form = pipWin.document.createElement('form');
+            const micBtn = pipWin.document.createElement('button');
+            micBtn.type = 'button';
+            micBtn.className = 'mic';
+            micBtn.textContent = '🎤';
+            micBtn.title = 'Voice input';
+            micBtn.addEventListener('click', toggleMicListening);
+
+            const input = pipWin.document.createElement('input');
+            input.type = 'text';
+            input.placeholder = 'Ask companion...';
+
+            const sendBtn = pipWin.document.createElement('button');
+            sendBtn.type = 'submit';
+            sendBtn.className = 'send';
+            sendBtn.textContent = 'Ask';
+
+            form.appendChild(micBtn);
+            form.appendChild(input);
+            form.appendChild(sendBtn);
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const val = input.value.trim();
+                if (!val) return;
+                input.value = '';
+                submitAiPrompt(val);
+            });
+            pipWin.document.body.appendChild(form);
+
+            inPipNotice.classList.remove('hidden');
+            syncPipStatusUI(true, 'Doc PiP Active');
+            addLog('Opened Interactive Document PiP window.');
+
+            pipWin.addEventListener('pagehide', () => {
+                docPipWindow = null;
+                docPipCanvasEl = null;
+                docPipTimerEl = null;
+                docPipStatusEl = null;
+                inPipNotice.classList.add('hidden');
+                syncPipStatusUI(false);
+                addLog('Closed Interactive Document PiP window.');
+            });
+        }
+
+        // Toggle PiP: prefers Document PiP for canvas/AI mode, falls back to native Video PiP
+        async function togglePip() {
+            try {
+                if (docPipWindow && !docPipWindow.closed) {
+                    docPipWindow.close();
+                    return;
+                }
+                if (document.pictureInPictureElement) {
+                    await document.exitPictureInPicture();
+                    return;
+                }
+                if ((activeSource === 'ai' || activeSource === 'canvas') && 'documentPictureInPicture' in window) {
+                    try {
+                        await openDocumentPip();
+                        return;
+                    } catch (docErr) {
+                        addLog('Doc PiP unavailable, trying Video PiP...');
+                    }
+                }
+                if (document.pictureInPictureEnabled && (mainVideo.srcObject || mainVideo.src)) {
+                    await mainVideo.requestPictureInPicture();
+                } else {
+                    showToast('Picture-in-Picture is not supported in this view.', 'error');
+                    addLog('PiP unavailable in current browser context.');
+                }
+            } catch (err) {
+                showToast('Could not toggle PiP: ' + err.message, 'error');
+                addLog('PiP Error: ' + err.message);
+            }
+        }
+
+        btnTogglePip.addEventListener('click', togglePip);
+
+        mainVideo.addEventListener('enterpictureinpicture', () => {
+            syncPipStatusUI(true, 'Video PiP Active');
+            addLog('Entered Picture-in-Picture mode.');
+        });
+        mainVideo.addEventListener('leavepictureinpicture', () => {
+            syncPipStatusUI(false);
+            addLog('Exited Picture-in-Picture mode.');
+        });
+
+        // Mute Toggle
+        function toggleMute() {
+            mainVideo.muted = !mainVideo.muted;
+            muteBtnText.textContent = mainVideo.muted ? 'Unmute Video' : 'Mute Video';
+            muteIconWrap.innerHTML = `<i data-lucide="${mainVideo.muted ? 'volume-x' : 'volume-2'}" class="w-4 h-4"></i>`;
+            refreshIcons();
+            addLog(mainVideo.muted ? 'Video muted.' : 'Video unmuted.');
+        }
+        btnToggleMute.addEventListener('click', toggleMute);
+
+        // Copy Reply & Clear Chat
+        btnCopyReply.addEventListener('click', async () => {
+            const ok = await copyText(lastAiReply);
+            showToast(ok ? 'Last reply copied.' : 'Could not copy reply.', ok ? 'info' : 'error');
+        });
+
+        btnClearChat.addEventListener('click', () => {
+            chatHistory = [];
+            syncHistoryBadge();
+            aiStatus = 'idle';
+            aiStateBadge.textContent = 'Idle';
+            if (docPipStatusEl) docPipStatusEl.textContent = 'Idle';
+            aiMessage = DEFAULT_GREETING;
+            lastAiReply = DEFAULT_GREETING;
+            showToast('Conversation memory cleared.');
+            addLog('Conversation history cleared.');
+        });
+
+        // Activity Log Export & Clear
+        btnExportLog.addEventListener('click', async () => {
+            const lines = Array.from(activityLog.children).map(el => el.textContent).reverse().join('\n');
+            if (!lines) {
+                showToast('Activity log is empty.');
+                return;
+            }
+            const ok = await copyText(lines);
+            showToast(ok ? 'Activity log copied to clipboard.' : 'Could not copy log.', ok ? 'info' : 'error');
+        });
+        btnClearLog.addEventListener('click', () => {
+            activityLog.innerHTML = '';
+            addLog('Activity log cleared.');
+        });
+
+        // Voice Selection & Synthesis
+        function populateVoices() {
+            if (!('speechSynthesis' in window)) return;
+            const voices = window.speechSynthesis.getVoices();
+            if (!voices.length) return;
+            const current = selectedVoiceURI || voiceSelect.value;
+            voiceSelect.innerHTML = '<option value="">System Default</option>';
+            voices.forEach(v => {
+                const opt = document.createElement('option');
+                opt.value = v.voiceURI;
+                opt.textContent = `${v.name} (${v.lang})`;
+                if (v.voiceURI === current) opt.selected = true;
+                voiceSelect.appendChild(opt);
+            });
+        }
+        if ('speechSynthesis' in window) {
+            populateVoices();
+            window.speechSynthesis.addEventListener('voiceschanged', populateVoices);
+        }
+
+        voiceRateInput.addEventListener('input', () => {
+            voiceRateLabel.textContent = `${parseFloat(voiceRateInput.value).toFixed(2)}x`;
+        });
+
+        btnToggleVoice.addEventListener('click', () => {
+            voiceEnabled = !voiceEnabled;
+            writeStorage('pip_studio_voice_enabled', String(voiceEnabled));
+            syncVoiceToggleUI();
+            if (!voiceEnabled && 'speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+            showToast(voiceEnabled ? 'Spoken replies enabled.' : 'Spoken replies muted.');
+        });
+
+        function speakReply(text) {
+            if (!voiceEnabled || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.rate = voiceRate;
+            utter.pitch = 1.02;
+            if (selectedVoiceURI) {
+                const match = window.speechSynthesis.getVoices().find(v => v.voiceURI === selectedVoiceURI);
+                if (match) utter.voice = match;
+            }
+            window.speechSynthesis.speak(utter);
+        }
+
+        // Settings Modal
+        function openSettings() {
+            apiKeyInput.value = userApiKey;
+            proxyUrlInput.value = proxyUrl;
+            modelSelect.value = selectedModel;
+            personaSelect.value = selectedPersona;
+            systemPromptInput.value = systemPrompt;
+            voiceRateInput.value = String(voiceRate);
+            voiceRateLabel.textContent = `${voiceRate.toFixed(2)}x`;
+            populateVoices();
+            connectionTestStatus.classList.add('hidden');
+            settingsModal.classList.remove('hidden');
+            settingsModal.classList.add('flex');
+        }
+        function closeSettings() {
+            settingsModal.classList.add('hidden');
+            settingsModal.classList.remove('flex');
+        }
+        btnOpenSettings.addEventListener('click', openSettings);
+        btnCloseSettings.addEventListener('click', closeSettings);
+        btnCancelSettings.addEventListener('click', closeSettings);
+        settingsModal.addEventListener('click', (e) => {
+            if (e.target === settingsModal) closeSettings();
+        });
+
+        personaSelect.addEventListener('change', () => {
+            const val = personaSelect.value;
+            if (personaPresets[val]) {
+                systemPromptInput.value = personaPresets[val];
+            }
+        });
+        systemPromptInput.addEventListener('input', () => {
+            if (personaPresets[personaSelect.value] !== systemPromptInput.value) {
+                personaSelect.value = 'custom';
+            }
+        });
+
+        btnSaveSettings.addEventListener('click', () => {
+            userApiKey = apiKeyInput.value.trim();
+            proxyUrl = proxyUrlInput.value.trim();
+            selectedModel = modelSelect.value;
+            selectedPersona = personaSelect.value;
+            systemPrompt = systemPromptInput.value.trim() || personaPresets.concise;
+            selectedVoiceURI = voiceSelect.value;
+            voiceRate = parseFloat(voiceRateInput.value) || 1.05;
+
+            if (userApiKey) writeStorage('pip_studio_gemini_key', userApiKey);
+            else removeStorage('pip_studio_gemini_key');
+            if (proxyUrl) writeStorage('pip_studio_proxy_url', proxyUrl);
+            else removeStorage('pip_studio_proxy_url');
+
+            writeStorage('pip_studio_model', selectedModel);
+            writeStorage('pip_studio_persona', selectedPersona);
+            writeStorage('pip_studio_system_prompt', systemPrompt);
+            writeStorage('pip_studio_voice_uri', selectedVoiceURI);
+            writeStorage('pip_studio_voice_rate', String(voiceRate));
+
+            showToast('Settings saved locally.');
+            addLog(`Settings updated (${selectedModel}, ${selectedPersona} persona).`);
+            closeSettings();
+        });
+
+        btnClearApiKey.addEventListener('click', () => {
+            userApiKey = '';
+            apiKeyInput.value = '';
+            removeStorage('pip_studio_gemini_key');
+            showToast('API key cleared.');
+            addLog('Gemini API key cleared.');
+        });
+
+        // Connection Tester
+        function setTestStatus(msg, ok) {
+            connectionTestStatus.textContent = msg;
+            connectionTestStatus.className = ok
+                ? 'text-xs px-3 py-2 rounded-lg border bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                : 'text-xs px-3 py-2 rounded-lg border bg-rose-500/15 border-rose-500/40 text-rose-300';
+        }
+
+        btnTestConnection.addEventListener('click', async () => {
+            const testKey = apiKeyInput.value.trim();
+            const testProxy = proxyUrlInput.value.trim();
+            const testModel = modelSelect.value;
+
+            if (!testProxy && !testKey) {
+                setTestStatus('Add a Gemini API key or a Proxy Endpoint URL to test.', false);
+                return;
+            }
+            setTestStatus('Testing connection...', true);
+
+            const payload = {
+                contents: [{ role: 'user', parts: [{ text: 'Reply with exactly: OK' }] }],
+                systemInstruction: { parts: [{ text: 'Reply concisely.' }] }
+            };
+
+            try {
+                const url = testProxy
+                    ? testProxy
+                    : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(testModel)}:generateContent?key=${encodeURIComponent(testKey)}`;
+                const body = testProxy ? { model: testModel, ...payload } : payload;
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    throw new Error(data?.error?.message || `HTTP ${response.status}`);
+                }
+                setTestStatus(`Connected! (${testModel} responded successfully.)`, true);
+            } catch (err) {
+                setTestStatus(`Connection failed: ${err.message}`, false);
+            }
+        });
+
+        // Voice Input (Speech Recognition)
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            recognition.onstart = () => {
+                isListening = true;
+                btnMicInput.className = 'p-2.5 rounded-xl bg-rose-600 text-white border border-rose-500 transition shrink-0 animate-pulse';
+                addLog('Listening...');
+            };
+            recognition.onend = () => {
+                isListening = false;
+                btnMicInput.className = 'p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition shrink-0';
+            };
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                aiPromptInput.value = transcript;
+                submitAiPrompt(transcript);
+            };
+            recognition.onerror = () => {
+                showToast('Could not capture voice input.', 'error');
+            };
+        }
+
+        function toggleMicListening() {
+            if (!recognition) {
+                showToast('Voice input is not supported in this browser.', 'error');
+                return;
+            }
+            try {
+                if (isListening) recognition.stop();
+                else recognition.start();
+            } catch (_) {
+                showToast('Could not start microphone.', 'error');
+            }
+        }
+        btnMicInput.addEventListener('click', toggleMicListening);
+
+        // Quick Prompt Chips
+        document.querySelectorAll('.quick-prompt').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const prompt = btn.getAttribute('data-prompt');
+                if (prompt) submitAiPrompt(prompt);
+            });
+        });
+
+        // Theme Picker
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentTheme = btn.getAttribute('data-theme') || 'midnight';
+                writeStorage('pip_studio_theme', currentTheme);
+                syncThemeButtonsUI();
+                addLog(`Theme switched to ${currentTheme}.`);
+            });
+        });
+
+        function showCompanionReply(reply) {
+            aiStatus = 'speaking';
+            aiStateBadge.textContent = 'Responding';
+            if (docPipStatusEl) docPipStatusEl.textContent = 'Responding';
+            aiMessage = reply;
+            lastAiReply = reply;
+            addLog(`AI: ${reply}`);
+            speakReply(reply);
+
+            if (speakingResetTimer) clearTimeout(speakingResetTimer);
+            speakingResetTimer = setTimeout(() => {
+                if (aiStatus === 'speaking') {
+                    aiStatus = 'idle';
+                    aiStateBadge.textContent = 'Idle';
+                    if (docPipStatusEl) docPipStatusEl.textContent = 'Idle';
+                }
+            }, 6000);
+        }
+
+        function pushHistory(role, text) {
+            chatHistory.push({ role, parts: [{ text }] });
+            if (chatHistory.length > MAX_HISTORY_MESSAGES) {
+                chatHistory = chatHistory.slice(chatHistory.length - MAX_HISTORY_MESSAGES);
+            }
+            syncHistoryBadge();
+        }
+
+        // Reusable Multi-Turn AI Prompt Handler
+        async function submitAiPrompt(prompt) {
+            aiPromptInput.value = '';
+            aiStatus = 'thinking';
+            aiStateBadge.textContent = 'Thinking...';
+            if (docPipStatusEl) docPipStatusEl.textContent = 'Thinking...';
+            aiMessage = `"${prompt}"`;
+            addLog(`You: ${prompt}`);
+
+            pushHistory('user', prompt);
+
+            if (!proxyUrl && !userApiKey) {
+                setTimeout(() => {
+                    const reply = getFallbackReply(prompt);
+                    pushHistory('model', reply);
+                    showCompanionReply(reply);
+                }, 400);
+                return;
+            }
+
+            const payload = {
+                contents: chatHistory,
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                }
+            };
+
+            const apiUrl = proxyUrl
+                ? proxyUrl
+                : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(selectedModel)}:generateContent?key=${encodeURIComponent(userApiKey)}`;
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(proxyUrl ? { model: selectedModel, ...payload } : payload)
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    const errMsg = result?.error?.message || `HTTP ${response.status}`;
+                    throw new Error(errMsg);
+                }
+                const reply = result?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+                    || result?.reply
+                    || "I'm right here with you!";
+                pushHistory('model', reply);
+                showCompanionReply(reply);
+            } catch (err) {
+                aiStatus = 'idle';
+                aiStateBadge.textContent = 'Idle';
+                if (docPipStatusEl) docPipStatusEl.textContent = 'Idle';
+                aiMessage = "Check your API key or proxy URL in Settings (gear icon).";
+                showToast('AI request failed: ' + err.message, 'error');
+                addLog('AI Error: ' + err.message);
+            }
+        }
+
+        aiChatForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const prompt = aiPromptInput.value.trim();
+            if (!prompt) return;
+            submitAiPrompt(prompt);
+        });
+
+        // Keyboard Shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !settingsModal.classList.contains('hidden')) {
+                closeSettings();
+            } else if (e.altKey && e.key.toLowerCase() === 'p') {
+                e.preventDefault();
+                togglePip();
+            } else if (e.altKey && e.key.toLowerCase() === 'm') {
+                e.preventDefault();
+                toggleMute();
+            }
+        });
+
+        // Clean Teardown
+        window.addEventListener('beforeunload', () => {
+            stopCurrentMedia();
+            pauseTimer();
+            if (speakingResetTimer) clearTimeout(speakingResetTimer);
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            if (docPipWindow && !docPipWindow.closed) docPipWindow.close();
+        });
+
+        // Initial Boot
+        window.addEventListener('load', () => {
+            syncThemeButtonsUI();
+            syncVoiceToggleUI();
+            syncHistoryBadge();
+            updateTimerUI();
+            startAiCompanionStream();
+        });
+    </script>
+</body>
+</html>

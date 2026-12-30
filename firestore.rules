@@ -1,0 +1,545 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all unmatched reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL PRIMITIVES
+    // =========================================================================
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION HELPERS (Anti-Update-Gap)
+    // =========================================================================
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'theme',
+          'soundEnabled',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'theme',
+          'soundEnabled',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 320
+        && data.email == request.auth.token.email
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.photoURL is string
+        && data.photoURL.size() <= 500
+        && data.theme is string
+        && data.theme in ['light', 'dark']
+        && data.soundEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategoryBreakdown(mapData) {
+      return mapData is map
+        && mapData.keys().hasAll([
+          'performance',
+          'accessibility',
+          'best-practices',
+          'seo',
+          'security'
+        ])
+        && mapData.keys().hasOnly([
+          'performance',
+          'accessibility',
+          'best-practices',
+          'seo',
+          'security'
+        ])
+        && mapData.performance is int && mapData.performance >= 0 && mapData.performance <= 50
+        && mapData.accessibility is int && mapData.accessibility >= 0 && mapData.accessibility <= 50
+        && mapData['best-practices'] is int && mapData['best-practices'] >= 0 && mapData['best-practices'] <= 50
+        && mapData.seo is int && mapData.seo >= 0 && mapData.seo <= 50
+        && mapData.security is int && mapData.security >= 0 && mapData.security <= 50;
+    }
+
+    function isValidAuditRecord(data, userId, auditId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'repoFullName',
+          'repoUrl',
+          'branch',
+          'mode',
+          'runPhase',
+          'totalCommits',
+          'selectedCount',
+          'selectedCommitIds',
+          'categoryBreakdown',
+          'prBranch',
+          'prTitle',
+          'savedAtIso',
+          'clientTimestamp',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'repoFullName',
+          'repoUrl',
+          'branch',
+          'mode',
+          'runPhase',
+          'totalCommits',
+          'selectedCount',
+          'selectedCommitIds',
+          'categoryBreakdown',
+          'prBranch',
+          'prTitle',
+          'savedAtIso',
+          'clientTimestamp',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == auditId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.repoFullName is string
+        && data.repoFullName.size() >= 1
+        && data.repoFullName.size() <= 200
+        && data.repoUrl is string
+        && data.repoUrl.size() <= 500
+        && data.branch is string
+        && data.branch.size() >= 1
+        && data.branch.size() <= 120
+        && data.mode is string
+        && data.mode in ['live', 'demo']
+        && data.runPhase is string
+        && data.runPhase in ['static', 'lhr']
+        && data.totalCommits is int
+        && data.totalCommits >= 0
+        && data.totalCommits <= 50
+        && data.selectedCount is int
+        && data.selectedCount >= 0
+        && data.selectedCount <= 50
+        && data.selectedCount <= data.totalCommits
+        && data.selectedCommitIds is list
+        && data.selectedCommitIds.size() <= 50
+        && data.selectedCommitIds.size() == data.selectedCount
+        && (data.selectedCommitIds.size() == 0 || isValidId(data.selectedCommitIds[0]))
+        && isValidCategoryBreakdown(data.categoryBreakdown)
+        && data.prBranch is string
+        && data.prBranch.size() <= 200
+        && data.prTitle is string
+        && data.prTitle.size() <= 300
+        && data.savedAtIso is string
+        && data.savedAtIso.size() >= 1
+        && data.savedAtIso.size() <= 64
+        && data.clientTimestamp is int
+        && data.clientTimestamp >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditCommitRecord(data, userId, auditId, commitId) {
+      return data.keys().hasAll([
+          'id',
+          'auditId',
+          'ownerUid',
+          'orderIndex',
+          'sha',
+          'fullSha',
+          'category',
+          'categoryLabel',
+          'ruleId',
+          'title',
+          'commitMessage',
+          'summary',
+          'files',
+          'additions',
+          'deletions',
+          'author',
+          'date',
+          'body',
+          'diff',
+          'securityContext',
+          'securityPattern',
+          'lhrAreaImproved',
+          'lhrTargetSelector',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'auditId',
+          'ownerUid',
+          'orderIndex',
+          'sha',
+          'fullSha',
+          'category',
+          'categoryLabel',
+          'ruleId',
+          'title',
+          'commitMessage',
+          'summary',
+          'files',
+          'additions',
+          'deletions',
+          'author',
+          'date',
+          'body',
+          'diff',
+          'securityContext',
+          'securityPattern',
+          'lhrAreaImproved',
+          'lhrTargetSelector',
+          'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == commitId
+        && isValidId(data.auditId)
+        && data.auditId == auditId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.orderIndex is int
+        && data.orderIndex >= 0
+        && data.orderIndex <= 50
+        && data.sha is string && data.sha.size() >= 4 && data.sha.size() <= 64
+        && data.fullSha is string && data.fullSha.size() >= 4 && data.fullSha.size() <= 80
+        && data.category is string && data.category in ['performance', 'accessibility', 'best-practices', 'seo', 'security']
+        && data.categoryLabel is string && data.categoryLabel.size() >= 1 && data.categoryLabel.size() <= 80
+        && data.ruleId is string && data.ruleId.size() >= 1 && data.ruleId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.commitMessage is string && data.commitMessage.size() >= 1 && data.commitMessage.size() <= 500
+        && data.summary is string && data.summary.size() <= 2000
+        && data.files is list && data.files.size() <= 25
+        && (data.files.size() == 0 || (data.files[0] is string && data.files[0].size() >= 1 && data.files[0].size() <= 260))
+        && data.additions is int && data.additions >= 0 && data.additions <= 50000
+        && data.deletions is int && data.deletions >= 0 && data.deletions <= 50000
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 160
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 80
+        && data.body is string && data.body.size() <= 4000
+        && data.diff is string && data.diff.size() <= 65000
+        && data.securityContext is string && data.securityContext.size() <= 80
+        && data.securityPattern is string && data.securityPattern.size() <= 120
+        && data.lhrAreaImproved is string && data.lhrAreaImproved.size() <= 300
+        && data.lhrTargetSelector is string && data.lhrTargetSelector.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWebhookConfig(data, userId, webhookId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'name',
+          'url',
+          'provider',
+          'enabled',
+          'events',
+          'signingEnabled',
+          'repoFilter',
+          'lastDeliveryStatus',
+          'lastDeliveryCode',
+          'lastDeliveryAtIso',
+          'lastDeliveryError',
+          'deliveryCount',
+          'clientTimestamp',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'name',
+          'url',
+          'provider',
+          'enabled',
+          'events',
+          'signingEnabled',
+          'repoFilter',
+          'lastDeliveryStatus',
+          'lastDeliveryCode',
+          'lastDeliveryAtIso',
+          'lastDeliveryError',
+          'deliveryCount',
+          'clientTimestamp',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == webhookId
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.url is string && data.url.size() >= 10 && data.url.size() <= 500
+        && data.url.matches('^https://[^\\s]+$')
+        && !data.url.matches('^https://[^/]*@.*$')
+        && !data.url.lower().matches('^https://(localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1\\]|169\\.254\\.169\\.254|[^/:]+\\.(local|internal|localhost))([:/].*)?$')
+        && data.provider is string && data.provider in ['generic', 'github-actions', 'gitlab-ci', 'slack', 'discord']
+        && data.enabled is bool
+        && data.events is list
+        && data.events.size() >= 1
+        && data.events.size() <= 3
+        && data.events.hasOnly(['audit.completed', 'lhr.completed', 'pr.created'])
+        && data.signingEnabled is bool
+        && data.repoFilter is string && data.repoFilter.size() <= 200
+        && data.lastDeliveryStatus is string && data.lastDeliveryStatus in ['none', 'success', 'failed']
+        && data.lastDeliveryCode is int && data.lastDeliveryCode >= 0 && data.lastDeliveryCode <= 599
+        && data.lastDeliveryAtIso is string && data.lastDeliveryAtIso.size() <= 64
+        && data.lastDeliveryError is string && data.lastDeliveryError.size() <= 240
+        && data.deliveryCount is int && data.deliveryCount >= 0 && data.deliveryCount <= 1000000
+        && data.clientTimestamp is int && data.clientTimestamp >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // COLLECTIONS
+    // =========================================================================
+
+    match /users/{userId} {
+      // PII isolation: strictly verified owner-only single-doc read; directory listing permanently disabled
+      allow get: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Sync Google profile metadata & preferences
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'theme', 'soundEnabled', 'updatedAt'])
+          // Action: Update theme preference only
+          || incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt'])
+          // Action: Update sound preference only
+          || incoming().diff(existing()).affectedKeys().hasOnly(['soundEnabled', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId);
+
+      // User-owned Fresnel Audit Records
+      match /audits/{auditId} {
+        allow get: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(auditId)
+          && isOwner(userId)
+          && existing().ownerUid == request.auth.uid;
+
+        // Cost-safe list query: evaluates resource.data directly with zero get()/exists() lookups
+        allow list: if isVerifiedUser()
+          && isOwner(userId)
+          && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(auditId)
+          && isOwner(userId)
+          && isValidAuditRecord(incoming(), userId, auditId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(auditId)
+          && isOwner(userId)
+          && isValidAuditRecord(incoming(), userId, auditId)
+          && existing().ownerUid == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().clientTimestamp == existing().clientTimestamp
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Update commit selection for patch/PR
+            incoming().diff(existing()).affectedKeys().hasOnly(['selectedCommitIds', 'selectedCount', 'updatedAt'])
+            // Action: Attach PR metadata after generating PR CLI bundle
+            || incoming().diff(existing()).affectedKeys().hasOnly(['selectedCommitIds', 'selectedCount', 'prBranch', 'prTitle', 'updatedAt'])
+            // Action: Full session refresh / re-save (clientTimestamp stays immutable for stable cursor pagination)
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'repoFullName',
+              'repoUrl',
+              'branch',
+              'mode',
+              'runPhase',
+              'totalCommits',
+              'selectedCount',
+              'selectedCommitIds',
+              'categoryBreakdown',
+              'prBranch',
+              'prTitle',
+              'savedAtIso',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(auditId)
+          && isOwner(userId)
+          && existing().ownerUid == request.auth.uid;
+
+        // Atomic commits subcollection guarded by Master Gate against parent AuditRecord
+        match /commits/{commitId} {
+          allow get: if isVerifiedUser()
+            && isValidId(userId)
+            && isValidId(auditId)
+            && isValidId(commitId)
+            && isOwner(userId)
+            && existing().ownerUid == request.auth.uid
+            && existing().auditId == auditId
+            && exists(/databases/$(database)/documents/users/$(userId)/audits/$(auditId))
+            && get(/databases/$(database)/documents/users/$(userId)/audits/$(auditId)).data.ownerUid == request.auth.uid;
+
+          allow list: if isVerifiedUser()
+            && isValidId(userId)
+            && isValidId(auditId)
+            && isOwner(userId)
+            && resource.data.ownerUid == request.auth.uid
+            && resource.data.auditId == auditId;
+
+          // Atomicity guarantee: allows batch creation alongside parent AuditRecord via existsAfter/getAfter
+          allow create: if isVerifiedUser()
+            && isValidId(userId)
+            && isValidId(auditId)
+            && isValidId(commitId)
+            && isOwner(userId)
+            && isValidAuditCommitRecord(incoming(), userId, auditId, commitId)
+            && incoming().createdAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/audits/$(auditId))
+            && getAfter(/databases/$(database)/documents/users/$(userId)/audits/$(auditId)).data.ownerUid == request.auth.uid;
+
+          allow update: if false;
+
+          allow delete: if isVerifiedUser()
+            && isValidId(userId)
+            && isValidId(auditId)
+            && isValidId(commitId)
+            && isOwner(userId)
+            && existing().ownerUid == request.auth.uid
+            && existing().auditId == auditId;
+        }
+      }
+
+      // User-owned CI/CD Webhook Configurations
+      match /webhooks/{webhookId} {
+        allow get: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(webhookId)
+          && isOwner(userId)
+          && existing().ownerUid == request.auth.uid;
+
+        allow list: if isVerifiedUser()
+          && isOwner(userId)
+          && resource.data.ownerUid == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(webhookId)
+          && isOwner(userId)
+          && isValidWebhookConfig(incoming(), userId, webhookId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(webhookId)
+          && isOwner(userId)
+          && isValidWebhookConfig(incoming(), userId, webhookId)
+          && existing().ownerUid == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit webhook configuration fields
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name',
+              'url',
+              'provider',
+              'enabled',
+              'events',
+              'signingEnabled',
+              'repoFilter',
+              'updatedAt'
+            ])
+            // Action: Toggle enabled state
+            || incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedAt'])
+            // Action: Record delivery attempt result (monotonic +1 increment)
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'lastDeliveryStatus',
+                'lastDeliveryCode',
+                'lastDeliveryAtIso',
+                'lastDeliveryError',
+                'deliveryCount',
+                'updatedAt'
+              ])
+              && incoming().deliveryCount == existing().deliveryCount + 1
+            )
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(webhookId)
+          && isOwner(userId)
+          && existing().ownerUid == request.auth.uid;
+      }
+    }
+  }
+}

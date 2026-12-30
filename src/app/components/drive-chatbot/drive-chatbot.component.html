@@ -1,0 +1,403 @@
+<section class="rag-workspace" aria-label="Drive RAG Chatbot">
+  <!-- LEFT SIDEBAR: GOOGLE DRIVE SOURCE & KNOWLEDGE BASE -->
+  <aside class="rag-sidebar" aria-label="Knowledge Sources">
+    <div class="rag-panel">
+      <div class="rag-panel__head">
+        <h2 class="rag-panel__title">Google Drive Source</h2>
+        <span class="rag-panel__meta">Docs Ingestion</span>
+      </div>
+
+      @if (!chatbot.isDriveConnected()) {
+        <p class="rag-helper-text">
+          Connect Google Drive to browse folders, export Google Docs, and build your vector knowledge index.
+        </p>
+
+        <button
+          type="button"
+          class="gsi-material-button"
+          [disabled]="chatbot.firebase.isSigningIn()"
+          (click)="onConnectDrive()"
+        >
+          <div class="gsi-material-button-state"></div>
+          <div class="gsi-material-button-content-wrapper">
+            <div class="gsi-material-button-icon">
+              <svg
+                version="1.1"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 48 48"
+                aria-hidden="true"
+              >
+                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
+                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
+                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
+                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
+                <path fill="none" d="M0 0h48v48H0z"></path>
+              </svg>
+            </div>
+            <span class="gsi-material-button-contents">
+              {{ chatbot.firebase.isSigningIn() ? 'Connecting…' : 'Sign in with Google' }}
+            </span>
+          </div>
+        </button>
+      } @else {
+        <div class="rag-drive-controls">
+          <div class="rag-field-group">
+            <label for="drive-folder-select" class="rag-field-label">Drive Folder</label>
+            <select
+              id="drive-folder-select"
+              class="rag-input"
+              [value]="folderIdControl.value"
+              (change)="onFolderSelected($event)"
+            >
+              <option value="">All accessible Google Docs</option>
+              @for (folder of chatbot.driveFolders(); track folder.id) {
+                <option [value]="folder.id">{{ folder.name }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="rag-field-group">
+            <label for="drive-folder-id" class="rag-field-label">Or Folder ID</label>
+            <div class="rag-inline-row">
+              <input
+                id="drive-folder-id"
+                type="text"
+                class="rag-input"
+                placeholder="Paste Drive folder ID"
+                [formControl]="folderIdControl"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button
+                type="button"
+                class="rag-btn-secondary"
+                [disabled]="chatbot.isLoadingDrive()"
+                (click)="onRefreshDriveDocs()"
+              >
+                Load
+              </button>
+            </div>
+          </div>
+
+          <div class="rag-field-group">
+            <label for="drive-doc-search" class="rag-field-label">Filter Docs</label>
+            <div class="rag-inline-row">
+              <input
+                id="drive-doc-search"
+                type="search"
+                class="rag-input"
+                placeholder="Search document titles…"
+                [formControl]="driveSearchControl"
+                (keydown.enter)="onRefreshDriveDocs()"
+              />
+              <button
+                type="button"
+                class="rag-btn-secondary"
+                [disabled]="chatbot.isLoadingDrive()"
+                (click)="onRefreshDriveDocs()"
+              >
+                Find
+              </button>
+            </div>
+          </div>
+
+          <div class="rag-doc-picker">
+            <div class="rag-doc-picker__head">
+              <span class="rag-doc-picker__count">
+                {{ chatbot.driveDocs().length }} doc{{ chatbot.driveDocs().length === 1 ? '' : 's' }} found
+              </span>
+              @if (chatbot.driveDocs().length > 0) {
+                <div class="rag-doc-picker__links">
+                  <button type="button" class="rag-text-link" (click)="chatbot.selectAllDocs()">All</button>
+                  <span aria-hidden="true">·</span>
+                  <button type="button" class="rag-text-link" (click)="chatbot.clearDocSelection()">None</button>
+                </div>
+              }
+            </div>
+
+            @if (chatbot.isLoadingDrive()) {
+              <p class="rag-muted-note">Loading Google Docs from Drive…</p>
+            } @else if (chatbot.driveDocs().length === 0) {
+              <p class="rag-muted-note">No Google Docs matched this filter.</p>
+            } @else {
+              <ul class="rag-checklist" aria-label="Google Docs available to index">
+                @for (doc of chatbot.driveDocs(); track doc.id) {
+                  <li class="rag-checklist__item">
+                    <label class="rag-checkbox-label">
+                      <input
+                        type="checkbox"
+                        [checked]="chatbot.selectedDocIds().has(doc.id)"
+                        (change)="chatbot.toggleDocSelection(doc.id)"
+                      />
+                      <span class="rag-checklist__name" [title]="doc.name">{{ doc.name }}</span>
+                    </label>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+
+          <div class="rag-action-row">
+            <button
+              type="button"
+              class="rag-btn-primary"
+              [disabled]="chatbot.isIndexing() || chatbot.selectedDocIds().size === 0"
+              (click)="onIndexSelected()"
+            >
+              {{ chatbot.isIndexing() ? 'Indexing…' : 'Index Selected (' + chatbot.selectedDocIds().size + ')' }}
+            </button>
+            @if (folderIdControl.value.trim()) {
+              <button
+                type="button"
+                class="rag-btn-secondary"
+                [disabled]="chatbot.isIndexing()"
+                (click)="onIndexFolder()"
+              >
+                Index Folder
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="rag-divider"></div>
+
+      <!-- SECONDARY LOCAL UPLOAD / PASTE TEXT -->
+      <div class="rag-local-ingest">
+        <div class="rag-local-ingest__actions">
+          <label class="rag-file-upload-btn" tabindex="0">
+            <input
+              type="file"
+              accept=".txt,.md,.markdown,.csv,.json"
+              multiple
+              class="sr-only"
+              (change)="onLocalFilesSelected($event)"
+            />
+            <span>Upload .txt / .md</span>
+          </label>
+          <button type="button" class="rag-text-link" (click)="togglePasteNote()">
+            {{ showPasteNote() ? 'Hide note form' : 'Paste text note' }}
+          </button>
+        </div>
+
+        @if (showPasteNote()) {
+          <form class="rag-paste-form" (ngSubmit)="onSubmitPasteNote()">
+            <input
+              type="text"
+              class="rag-input"
+              placeholder="Document title"
+              [formControl]="noteTitleControl"
+              required
+            />
+            <textarea
+              class="rag-textarea"
+              rows="4"
+              placeholder="Paste reference content to chunk & embed…"
+              [formControl]="noteBodyControl"
+              required
+            ></textarea>
+            <button
+              type="submit"
+              class="rag-btn-primary"
+              [disabled]="chatbot.isIndexing() || !noteTitleControl.value.trim() || !noteBodyControl.value.trim()"
+            >
+              {{ chatbot.isIndexing() ? 'Indexing…' : 'Add to Knowledge Index' }}
+            </button>
+          </form>
+        }
+      </div>
+
+      @if (chatbot.statusMessage()) {
+        <p class="rag-status-line" role="status">{{ chatbot.statusMessage() }}</p>
+      }
+      @if (chatbot.errorMessage()) {
+        <p class="rag-error-line" role="alert">{{ chatbot.errorMessage() }}</p>
+      }
+    </div>
+
+    <!-- INDEXED KNOWLEDGE BASE LIST -->
+    <div class="rag-panel">
+      <div class="rag-panel__head">
+        <h2 class="rag-panel__title">Knowledge Index</h2>
+        <span class="rag-panel__meta rag-tabular">{{ knowledgeSummary() }}</span>
+      </div>
+
+      @if (chatbot.indexedDocs().length === 0) {
+        <p class="rag-muted-note">
+          Index Google Docs or upload text files to ground answers and compute query novelty scores.
+        </p>
+      } @else {
+        <ul class="rag-indexed-list" aria-label="Indexed knowledge documents">
+          @for (item of chatbot.indexedDocs(); track item.id) {
+            <li class="rag-indexed-item">
+              <div class="rag-indexed-item__info">
+                <span class="rag-indexed-item__name" [title]="item.name">{{ item.name }}</span>
+                <span class="rag-indexed-item__meta rag-tabular">
+                  {{ item.sourceType === 'google-drive' ? 'Google Doc' : 'Local Text' }} · {{ item.chunkCount }} chunks
+                </span>
+              </div>
+              <button
+                type="button"
+                class="rag-icon-remove"
+                [attr.aria-label]="'Remove ' + item.name + ' from index'"
+                title="Remove from index"
+                (click)="onDeleteDoc(item.id)"
+              >
+                ×
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </aside>
+
+  <!-- RIGHT MAIN PANEL: CHAT STREAM -->
+  <section class="rag-chat-shell" aria-label="Grounded Conversation">
+    <header class="rag-chat-header">
+      <div class="rag-chat-header__copy">
+        <h1 class="rag-chat-title">Aetherium Drive RAG Chatbot</h1>
+        <p class="rag-chat-subtitle">
+          <span>Answers strictly from Knowledge Context</span>
+          <span aria-hidden="true">·</span>
+          <span class="rag-tabular">{{ knowledgeSummary() }}</span>
+        </p>
+      </div>
+
+      <div class="rag-chat-header__actions">
+        <select
+          class="rag-persona-select"
+          [value]="chatbot.selectedPersonaId()"
+          (change)="onPersonaSelected($event)"
+          aria-label="Bot persona"
+          title="Select assistant response persona"
+        >
+          <option value="default">Aetherium (Default)</option>
+          <option value="tutor">AI Tutor</option>
+          <option value="architect">Systems Architect</option>
+          <option value="scribe">Archivist (Scribe)</option>
+        </select>
+
+        <button
+          type="button"
+          class="rag-btn-secondary"
+          [disabled]="chatbot.messages().length === 0"
+          (click)="chatbot.clearChat()"
+        >
+          Clear chat
+        </button>
+      </div>
+    </header>
+
+    <div #chatScrollContainer class="rag-chat-scroll" aria-live="polite">
+      @if (chatbot.messages().length === 0) {
+        <div class="rag-empty-state">
+          <h2 class="rag-empty-state__title">Ask across your indexed Google Docs</h2>
+          <p class="rag-empty-state__desc">
+            Questions are embedded and matched against your indexed document chunks. Every reply reports source citations and a cosine-distance novelty score (&lt; 0.400 indicates high emergence match).
+          </p>
+
+          <div class="rag-starter-grid">
+            @for (prompt of starterPrompts; track prompt) {
+              <button
+                type="button"
+                class="rag-starter-btn"
+                [disabled]="chatbot.isSending()"
+                (click)="onUseStarterPrompt(prompt)"
+              >
+                {{ prompt }}
+              </button>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="rag-message-list">
+          @for (msg of chatbot.messages(); track msg.id) {
+            <article
+              class="rag-message"
+              [class.rag-message--user]="msg.role === 'user'"
+              [class.rag-message--model]="msg.role === 'model'"
+              [class.rag-message--error]="msg.isError"
+            >
+              <div class="rag-message__head">
+                <span class="rag-message__author">{{ msg.role === 'user' ? 'You' : 'Aetherium Assistant' }}</span>
+                <span class="rag-message__time rag-tabular">{{ msg.timestamp }}</span>
+              </div>
+
+              <div class="rag-message__body">{{ msg.text }}</div>
+
+              @if (msg.role === 'model' && !msg.isError) {
+                <div class="rag-message__meta">
+                  <span class="rag-tabular">
+                    Novelty: {{ formatNoveltyValue(msg.noveltyScore) }} ({{ formatNoveltyLabel(msg.noveltyScore) }})
+                  </span>
+                  @if (msg.sources && msg.sources.length > 0) {
+                    <span aria-hidden="true">·</span>
+                    <span>Sources: {{ msg.sources.join(', ') }}</span>
+                  } @else {
+                    <span aria-hidden="true">·</span>
+                    <span>Sources: None matched</span>
+                  }
+                </div>
+
+                @if (msg.matches && msg.matches.length > 0) {
+                  <div class="rag-matches-wrap">
+                    <button
+                      type="button"
+                      class="rag-text-link"
+                      (click)="toggleMatchDetails(msg.id)"
+                    >
+                      {{ isMatchExpanded(msg.id) ? 'Hide retrieved passages' : 'View retrieved passages (' + msg.matches.length + ')' }}
+                    </button>
+
+                    @if (isMatchExpanded(msg.id)) {
+                      <div class="rag-matches-list">
+                        @for (match of msg.matches; track $index) {
+                          <div class="rag-match-item">
+                            <div class="rag-match-item__head">
+                              <span>{{ match.source_name }} · Chunk {{ match.chunk_index + 1 }}</span>
+                              <span class="rag-tabular">Similarity: {{ match.similarity.toFixed(3) }}</span>
+                            </div>
+                            <p class="rag-match-item__snippet">{{ match.snippet }}</p>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              }
+            </article>
+          }
+
+          @if (chatbot.isSending()) {
+            <div class="rag-message rag-message--model rag-message--pending" aria-label="Generating reply">
+              <div class="rag-message__head">
+                <span class="rag-message__author">Aetherium Assistant</span>
+              </div>
+              <div class="rag-message__body">Searching Knowledge Context and synthesizing grounded answer…</div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <form class="rag-composer" (ngSubmit)="onSendMessage()">
+      <label for="rag-chat-input" class="sr-only">Ask a question about your indexed documents</label>
+      <textarea
+        id="rag-chat-input"
+        class="rag-composer__input"
+        rows="1"
+        placeholder="Ask about your Google Docs… (Enter to send, Shift+Enter for new line)"
+        [formControl]="messageControl"
+        (keydown)="onComposerKeydown($event)"
+      ></textarea>
+      <button
+        type="submit"
+        class="rag-composer__send"
+        [disabled]="chatbot.isSending() || !messageControl.value.trim()"
+      >
+        {{ chatbot.isSending() ? 'Sending…' : 'Send' }}
+      </button>
+    </form>
+  </section>
+</section>

@@ -1,0 +1,432 @@
+<section class="webhook-screen" aria-labelledby="webhook-screen-heading">
+  <header class="webhook-screen__header">
+    <div class="webhook-screen__top-bar">
+      <button
+        type="button"
+        class="wh-back-btn"
+        (click)="closeRequested.emit()"
+      >
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <path d="M12.5 4.5L7 10l5.5 5.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>Back to report</span>
+      </button>
+
+      @if (session(); as current) {
+        <span class="soft-pill">{{ current.repo.fullName }}</span>
+      }
+
+      @if (webhookService.firebase.user()?.emailVerified && webhookService.activeWebhooksCount() > 0 && session()) {
+        <button
+          type="button"
+          class="secondary-flow-btn wh-notify-now-btn"
+          [disabled]="webhookService.isDispatchingAll()"
+          (click)="onNotifyMatchingNow()"
+        >
+          <span>
+            {{ webhookService.isDispatchingAll() ? 'Dispatching…' : 'Notify matching webhooks now' }}
+          </span>
+        </button>
+      }
+    </div>
+
+    <span class="editorial-label">CI/CD Automation</span>
+    <h1 id="webhook-screen-heading" class="webhook-screen__title">Webhook configuration</h1>
+    <p class="webhook-screen__subtitle">
+      Send signed HTTPS JSON notifications to GitHub Actions, GitLab CI, Slack, Discord, or custom pipelines whenever audits finish or a pull request bundle is prepared.
+    </p>
+  </header>
+
+  @if (!webhookService.firebase.user()?.emailVerified) {
+    <div class="wh-auth-banner" role="note">
+      <div class="wh-auth-banner__copy">
+        <strong>Sign in to save &amp; send live webhooks</strong>
+        <p>
+          Webhook configurations sync securely to your private Firestore workspace and dispatch through the authenticated backend proxy. You can preview payloads and copy cURL commands below before signing in.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="primary-flow-btn"
+        [disabled]="webhookService.firebase.isSigningIn()"
+        (click)="signInRequested.emit()"
+      >
+        <span>{{ webhookService.firebase.isSigningIn() ? 'Signing in…' : 'Sign in with Google' }}</span>
+      </button>
+    </div>
+  }
+
+  @if (webhookService.error(); as err) {
+    <div class="wh-alert wh-alert--error" role="alert">
+      <span>{{ err }}</span>
+      <button type="button" class="wh-alert__dismiss" aria-label="Dismiss error" (click)="webhookService.error.set(null)">×</button>
+    </div>
+  }
+
+  @if (webhookService.notice(); as note) {
+    <div class="wh-alert wh-alert--ok" role="status" aria-live="polite">
+      <span>{{ note }}</span>
+    </div>
+  }
+
+  <div class="webhook-layout">
+    <!-- Left Column: Create / Edit Webhook Form -->
+    <div class="wh-card wh-form-card">
+      <div class="wh-card__head">
+        <h2 class="wh-card__title">
+          {{ editingId() ? 'Edit webhook endpoint' : 'Add webhook endpoint' }}
+        </h2>
+        @if (editingId()) {
+          <button type="button" class="text-action-btn" (click)="resetForm()">Cancel edit</button>
+        }
+      </div>
+
+      <form class="wh-form" (ngSubmit)="onSubmit()" novalidate>
+        <div class="wh-field">
+          <label for="wh-name-input" class="wh-label">Endpoint name</label>
+          <input
+            id="wh-name-input"
+            name="webhookName"
+            type="text"
+            class="wh-input"
+            maxlength="80"
+            placeholder="e.g. GitHub Actions — Main CI"
+            [ngModel]="draftName()"
+            (ngModelChange)="draftName.set($event)"
+            required
+          />
+        </div>
+
+        <div class="wh-field">
+          <span class="wh-label">Pipeline format</span>
+          <div class="wh-provider-grid" role="radiogroup" aria-label="Webhook payload provider">
+            @for (prov of providers; track prov.id) {
+              <button
+                type="button"
+                class="wh-provider-btn"
+                [class.is-active]="draftProvider() === prov.id"
+                role="radio"
+                [attr.aria-checked]="draftProvider() === prov.id"
+                (click)="selectProvider(prov.id)"
+              >
+                {{ prov.label }}
+              </button>
+            }
+          </div>
+          <p class="wh-hint">{{ activeProviderMeta().hint }}</p>
+        </div>
+
+        <div class="wh-field">
+          <label for="wh-url-input" class="wh-label">HTTPS destination URL</label>
+          <input
+            id="wh-url-input"
+            name="webhookUrl"
+            type="url"
+            class="wh-input wh-input--mono"
+            [class.has-error]="inlineUrlError()"
+            maxlength="500"
+            [placeholder]="activeProviderMeta().placeholderUrl"
+            [ngModel]="draftUrl()"
+            (ngModelChange)="draftUrl.set($event)"
+            (blur)="formTouched.set(true)"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          @if (inlineUrlError(); as urlErr) {
+            <span class="wh-field-error">{{ urlErr }}</span>
+          } @else {
+            <p class="wh-hint">Must be a public HTTPS URL. Private networks, redirects, and embedded credentials are blocked.</p>
+          }
+        </div>
+
+        <div class="wh-field">
+          <span class="wh-label">Trigger events</span>
+          <div class="wh-event-list">
+            @for (ev of eventOptions; track ev.id) {
+              <label class="wh-event-option" [class.is-selected]="isEventSelected(ev.id)">
+                <input
+                  type="checkbox"
+                  [checked]="isEventSelected(ev.id)"
+                  (change)="toggleEvent(ev.id)"
+                />
+                <div class="wh-event-option__copy">
+                  <span class="wh-event-option__title">{{ ev.label }}</span>
+                  <span class="wh-event-option__desc">{{ ev.description }}</span>
+                </div>
+              </label>
+            }
+          </div>
+        </div>
+
+        <div class="wh-field">
+          <label for="wh-repo-filter" class="wh-label">Repository filter <span class="wh-label-opt">(optional)</span></label>
+          <input
+            id="wh-repo-filter"
+            name="repoFilter"
+            type="text"
+            class="wh-input wh-input--mono"
+            maxlength="200"
+            placeholder="All repositories (or e.g. org/web-app)"
+            [ngModel]="draftRepoFilter()"
+            (ngModelChange)="draftRepoFilter.set($event)"
+            spellcheck="false"
+          />
+        </div>
+
+        <div class="wh-signing-box">
+          <div class="wh-signing-box__top">
+            <label class="wh-toggle-row">
+              <input
+                type="checkbox"
+                [checked]="draftSigningEnabled()"
+                (change)="draftSigningEnabled.set($any($event.target).checked)"
+              />
+              <span>Sign payloads with HMAC-SHA256</span>
+            </label>
+            @if (draftSigningEnabled()) {
+              <button type="button" class="text-action-btn" (click)="generateSecret()">
+                Generate secret
+              </button>
+            }
+          </div>
+
+          @if (draftSigningEnabled()) {
+            <div class="wh-secret-row">
+              <input
+                id="wh-secret-input"
+                name="signingSecret"
+                [type]="showSecret() ? 'text' : 'password'"
+                class="wh-input wh-input--mono"
+                maxlength="256"
+                placeholder="Session signing secret (optional if WEBHOOK_SIGNING_SECRET is set on server)"
+                [ngModel]="draftSigningSecret()"
+                (ngModelChange)="draftSigningSecret.set($event)"
+                autocomplete="new-password"
+                spellcheck="false"
+              />
+              <button
+                type="button"
+                class="wh-icon-text-btn"
+                (click)="showSecret.set(!showSecret())"
+                [attr.aria-label]="showSecret() ? 'Hide signing secret' : 'Show signing secret'"
+              >
+                {{ showSecret() ? 'Hide' : 'Show' }}
+              </button>
+              @if (draftSigningSecret()) {
+                <button
+                  type="button"
+                  class="wh-icon-text-btn"
+                  (click)="copyValue('secret', draftSigningSecret())"
+                >
+                  {{ copiedKey() === 'secret' ? 'Copied' : 'Copy' }}
+                </button>
+              }
+            </div>
+            <p class="wh-hint">
+              Applied as <code>X-Fresnel-Signature-256: sha256=&lt;hex&gt;</code> over <code>timestamp.body</code>. Kept only in memory for this browser session—never stored in Firestore or local storage.
+            </p>
+          }
+        </div>
+
+        <label class="wh-toggle-row wh-enabled-row">
+          <input
+            type="checkbox"
+            [checked]="draftEnabled()"
+            (change)="draftEnabled.set($any($event.target).checked)"
+          />
+          <span>Enable automatic delivery on matching events</span>
+        </label>
+
+        <div class="wh-form-actions">
+          <button
+            type="submit"
+            class="primary-flow-btn"
+            [disabled]="webhookService.isSaving() || !webhookService.firebase.user()?.emailVerified"
+          >
+            <span>
+              {{
+                webhookService.isSaving()
+                  ? 'Saving…'
+                  : editingId()
+                    ? 'Update webhook'
+                    : 'Save webhook'
+              }}
+            </span>
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Right Column: Configured Endpoints + Live Payload Preview -->
+    <div class="wh-right-col">
+      <div class="wh-card">
+        <div class="wh-card__head">
+          <div>
+            <h2 class="wh-card__title">Configured endpoints</h2>
+            <p class="wh-card__sub">
+              {{ webhookService.activeWebhooksCount() }} active of {{ webhookService.webhooks().length }} saved
+            </p>
+          </div>
+        </div>
+
+        @if (webhookService.isLoading()) {
+          <p class="wh-empty-text">Loading webhook endpoints…</p>
+        } @else if (webhookService.webhooks().length === 0) {
+          <div class="wh-empty-state">
+            <p class="wh-empty-title">No webhooks configured yet</p>
+            <p class="wh-empty-text">
+              Add an HTTPS endpoint on the left to notify your CI/CD pipeline automatically when audits complete.
+            </p>
+          </div>
+        } @else {
+          <div class="wh-list">
+            @for (wh of webhookService.webhooks(); track wh.id) {
+              <article class="wh-item" [class.is-paused]="!wh.enabled">
+                <div class="wh-item__top">
+                  <div class="wh-item__identity">
+                    <h3 class="wh-item__name">{{ wh.name }}</h3>
+                    <span class="wh-item__provider">{{ providerLabel(wh.provider) }}</span>
+                    @if (wh.signingEnabled) {
+                      <span class="wh-item__signed" title="HMAC-SHA256 signing enabled">
+                        {{ webhookService.hasSessionSecret(wh.id) ? 'Signed (session key)' : 'Signed (server env)' }}
+                      </span>
+                    }
+                  </div>
+
+                  <button
+                    type="button"
+                    class="wh-status-toggle"
+                    [class.is-on]="wh.enabled"
+                    role="switch"
+                    [attr.aria-checked]="wh.enabled"
+                    [attr.aria-label]="wh.enabled ? 'Pause ' + wh.name : 'Enable ' + wh.name"
+                    (click)="webhookService.toggleWebhookEnabled(wh)"
+                  >
+                    {{ wh.enabled ? 'Active' : 'Paused' }}
+                  </button>
+                </div>
+
+                <code class="wh-item__url">{{ wh.url }}</code>
+
+                <div class="wh-item__chips">
+                  @for (ev of wh.events; track ev) {
+                    <span class="wh-chip">{{ eventShortLabel(ev) }}</span>
+                  }
+                  @if (wh.repoFilter) {
+                    <span class="wh-chip wh-chip--repo">Repo: {{ wh.repoFilter }}</span>
+                  } @else {
+                    <span class="wh-chip wh-chip--muted">All repos</span>
+                  }
+                </div>
+
+                <div class="wh-item__delivery">
+                  @if (wh.lastDeliveryStatus === 'success') {
+                    <span class="wh-deliv-badge wh-deliv-badge--ok">HTTP {{ wh.lastDeliveryCode }}</span>
+                  } @else if (wh.lastDeliveryStatus === 'failed') {
+                    <span class="wh-deliv-badge wh-deliv-badge--fail">
+                      {{ wh.lastDeliveryCode ? 'HTTP ' + wh.lastDeliveryCode : 'Failed' }}
+                    </span>
+                  } @else {
+                    <span class="wh-deliv-badge">Not sent yet</span>
+                  }
+                  <span class="wh-item__meta">
+                    {{ formatTimestamp(wh.lastDeliveryAtIso) }} · {{ wh.deliveryCount }} {{ wh.deliveryCount === 1 ? 'delivery' : 'deliveries' }}
+                  </span>
+                </div>
+
+                @if (wh.lastDeliveryError) {
+                  <p class="wh-item__error">{{ wh.lastDeliveryError }}</p>
+                }
+
+                <div class="wh-item__actions">
+                  <button
+                    type="button"
+                    class="wh-action-btn wh-action-btn--primary"
+                    [disabled]="webhookService.testingWebhookId() === wh.id"
+                    (click)="onSendTest(wh)"
+                  >
+                    {{ webhookService.testingWebhookId() === wh.id ? 'Sending…' : 'Send test' }}
+                  </button>
+                  <button type="button" class="wh-action-btn" (click)="startEdit(wh)">Edit</button>
+                  <button type="button" class="wh-action-btn wh-action-btn--danger" (click)="onDelete(wh.id)">Delete</button>
+                </div>
+              </article>
+            }
+          </div>
+        }
+
+        @if (webhookService.lastTestResult(); as last) {
+          <div class="wh-last-result" [class.is-ok]="last.ok" [class.is-fail]="!last.ok">
+            <div class="wh-last-result__head">
+              <strong>
+                {{ last.ok ? 'Last delivery succeeded' : 'Last delivery failed' }}
+              </strong>
+              <span>
+                HTTP {{ last.statusCode || 'ERR' }} · {{ last.latencyMs }} ms{{ last.signed ? ' · Signed' : ' · Unsigned' }}
+              </span>
+            </div>
+            @if (last.error) {
+              <p class="wh-last-result__text">{{ last.error }}</p>
+            } @else if (last.responseSnippet) {
+              <p class="wh-last-result__text">{{ last.responseSnippet }}</p>
+            }
+            @if (last.warning) {
+              <p class="wh-last-result__text">{{ last.warning }}</p>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Payload Preview & cURL Card -->
+      <div class="wh-card">
+        <div class="wh-card__head wh-preview-head">
+          <div class="wh-preview-tabs" role="tablist" aria-label="Webhook preview format">
+            <button
+              type="button"
+              class="wh-preview-tab"
+              [class.is-active]="previewTab() === 'json'"
+              role="tab"
+              [attr.aria-selected]="previewTab() === 'json'"
+              (click)="previewTab.set('json')"
+            >
+              Payload JSON
+            </button>
+            <button
+              type="button"
+              class="wh-preview-tab"
+              [class.is-active]="previewTab() === 'curl'"
+              role="tab"
+              [attr.aria-selected]="previewTab() === 'curl'"
+              (click)="previewTab.set('curl')"
+            >
+              cURL command
+            </button>
+          </div>
+
+          <div class="wh-preview-controls">
+            <select
+              class="wh-select"
+              aria-label="Preview event type"
+              [ngModel]="previewEvent()"
+              (ngModelChange)="previewEvent.set($event)"
+            >
+              <option value="audit.completed">audit.completed</option>
+              <option value="lhr.completed">lhr.completed</option>
+              <option value="pr.created">pr.created</option>
+            </select>
+            <button
+              type="button"
+              class="copy-btn"
+              (click)="copyValue('preview', previewTab() === 'json' ? payloadPreviewJson() : curlSnippet())"
+            >
+              {{ copiedKey() === 'preview' ? 'Copied' : 'Copy' }}
+            </button>
+          </div>
+        </div>
+
+        <pre class="wh-code-block"><code>{{ previewTab() === 'json' ? payloadPreviewJson() : curlSnippet() }}</code></pre>
+      </div>
+    </div>
+  </div>
+</section>

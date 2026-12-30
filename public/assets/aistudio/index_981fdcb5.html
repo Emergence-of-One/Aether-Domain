@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drive RAG Chatbot</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 2rem auto; padding: 0 1rem; color: #0f172a; }
+    #chat { border: 1px solid #cbd5e1; border-radius: 12px; padding: 1rem; height: 400px; overflow-y: auto; margin-bottom: 1rem; background: #f8fafc; }
+    .row { display: flex; gap: 0.5rem; }
+    input { flex: 1; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; }
+    button { padding: 0.65rem 1.1rem; border: none; border-radius: 8px; background: #4f46e5; color: white; font-weight: 600; cursor: pointer; }
+    small { color: #64748b; }
+  </style>
+</head>
+<body>
+  <h2>Drive RAG Chatbot</h2>
+  <div id="chat"></div>
+  <div class="row">
+    <input id="msg" placeholder="Ask about your Google Docs..." />
+    <button id="send">Send</button>
+  </div>
+
+  <script>
+    const history = []; // Tracks { role, parts } across turns
+    const chatBox = document.getElementById("chat");
+    const input = document.getElementById("msg");
+
+    async function sendMessage() {
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+
+      chatBox.innerHTML += `<p><b>You:</b> ${text}</p>`;
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, history })
+      });
+      const data = await res.json();
+
+      history.push({ role: "user", parts: [{ text }] });
+      history.push({ role: "model", parts: [{ text: data.reply }] });
+
+      const src = data.sources?.length ? ` · Sources: ${data.sources.join(", ")}` : "";
+      chatBox.innerHTML += `<p><b>Bot:</b> ${data.reply}<br><small>Novelty: ${data.novelty_score}${src}</small></p>`;
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    document.getElementById("send").addEventListener("click", sendMessage);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") sendMessage(); });
+  </script>
+</body>
+</html>
