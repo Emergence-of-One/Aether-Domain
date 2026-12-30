@@ -115,11 +115,14 @@ export class PipStudioComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  onSubmitPrompt(): void {
+  async onSubmitPrompt(): Promise<void> {
     const text = this.promptControl.value.trim();
     if (!text) return;
     this.promptControl.setValue('');
-    void this.pip.submitPrompt(text);
+    const ok = await this.pip.submitPrompt(text);
+    if (!ok && !this.promptControl.value.trim()) {
+      this.promptControl.setValue(text);
+    }
   }
 
   onQuickPrompt(prompt: string): void {

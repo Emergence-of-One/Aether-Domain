@@ -4,6 +4,8 @@
   bottom: 1.25rem;
   z-index: 1200;
   width: min(350px, calc(100vw - 1.5rem));
+  max-width: calc(100vw - 1rem);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
@@ -22,6 +24,16 @@
 .mini-pip.is-dragging {
   user-select: none;
   cursor: grabbing;
+}
+
+@media (max-width: 480px) {
+  .mini-pip:not(.is-positioned) {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: calc(100vw - 1rem);
+  }
 }
 
 .mini-pip__header {
@@ -135,6 +147,40 @@
 .mini-pip__chip:hover:not(:disabled) {
   border-color: var(--accent-primary);
   color: var(--text-main);
+}
+
+.mini-pip__auth-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 5px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  font-size: 0.7rem;
+  color: var(--text-body);
+}
+
+.mini-pip__auth-btn {
+  padding: 0.22rem 0.55rem;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mini-pip__auth-btn:hover:not(:disabled) {
+  border-color: var(--accent-primary);
+}
+
+.mini-pip__auth-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .mini-pip__form {

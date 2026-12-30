@@ -153,19 +153,36 @@ export function resolveOpenCodeBaseUrl() {
 
 function sanitizeOpenCodeError(status, bodyText) {
   if (status === 401) {
-    return 'OpenCode Zen rejected authentication (401). Verify your OpenCode API key is active and not expired.';
+    return 'OpenCode Zen rejected authentication (401). Verify your OPENCODE_API_KEY in Settings → Secrets is active and matches your tier (Zen vs Go).';
   }
   if (status === 403) {
     return 'OpenCode Zen denied access (403). Check that your OpenCode key has inference permissions.';
   }
   if (status === 404) {
-    return 'Requested OpenCode Zen endpoint or model was not found (404).';
+    return 'Requested OpenCode Zen endpoint or model was not found (404). Verify OPENCODE_BASE_URL in Settings → Secrets.';
+  }
+  if (status === 429) {
+    return 'OpenCode Zen rate limit reached (429). Please retry shortly.';
+  }
+  if (status >= 500) {
+    return `OpenCode Zen upstream service error (HTTP ${status}). Try again shortly.`;
   }
   const snippet = String(bodyText || '')
     .replace(/((?:oc_sk_|sk-)[a-zA-Z0-9_-]{8,}|Bearer\s+[a-zA-Z0-9._-]+)/gi, '[redacted]')
     .slice(0, 220)
     .trim();
   return snippet || `OpenCode Zen upstream returned HTTP ${status}`;
+}
+
+function formatOpenCodeConnectionError(err) {
+  if (!err) return 'Unable to reach OpenCode Zen API.';
+  if (err.name === 'AbortError' || err.name === 'TimeoutError') {
+    return 'OpenCode Zen upstream request timed out. Check network connectivity or retry.';
+  }
+  const raw = err instanceof Error ? err.message : String(err);
+  return raw
+    .replace(/((?:oc_sk_|sk-)[a-zA-Z0-9_-]{8,}|Bearer\s+[a-zA-Z0-9._-]+)/gi, '[redacted]')
+    .slice(0, 220);
 }
 
 async function fetchOpenCodeUpstream(subpath, options = {}) {
@@ -300,7 +317,7 @@ export async function getOpenCodeConnectionStatus() {
       }
     }
     if (!connected) {
-      error = err instanceof Error ? err.message : 'Unable to reach OpenCode Zen API.';
+      error = formatOpenCodeConnectionError(err);
     }
   }
 

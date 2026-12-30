@@ -1,6 +1,15 @@
+:host {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
 .webhook-screen {
   width: 100%;
   max-width: 1120px;
+  min-width: 0;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -81,7 +90,8 @@
   background: var(--bg-card);
 
   &__copy {
-    flex: 1 1 320px;
+    flex: 1 1 min(320px, 100%);
+    min-width: 0;
 
     strong {
       display: block;
@@ -144,9 +154,15 @@
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .wh-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   border-radius: 16px;
   border: 1px solid var(--border-card);
   background: var(--bg-card);
@@ -655,11 +671,14 @@
 
 .wh-preview-controls {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.45rem;
+  max-width: 100%;
 }
 
 .wh-select {
+  max-width: 100%;
   padding: 0.34rem 0.55rem;
   border-radius: 7px;
   border: 1px solid var(--border-card);
@@ -671,6 +690,7 @@
 
 .wh-code-block {
   margin: 0;
+  max-width: 100%;
   padding: 0.9rem;
   border-radius: 10px;
   background: var(--bg-code);
@@ -681,4 +701,19 @@
   overflow-x: auto;
   max-height: 320px;
   overflow-y: auto;
+}
+
+@media (max-width: 520px) {
+  .wh-notify-now-btn {
+    margin-left: 0;
+  }
+
+  .wh-card {
+    padding: 0.95rem;
+  }
+
+  .wh-secret-row,
+  .wh-item__top {
+    flex-wrap: wrap;
+  }
 }

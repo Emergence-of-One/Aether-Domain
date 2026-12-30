@@ -969,9 +969,11 @@ export async function handleFresnelApiRequest(req, res) {
         baseUrl: status.baseUrl,
         modelsCount: status.modelsCount,
         models: [],
-        error: status.configured
-          ? 'Sign in with Google to run OpenCode Zen prompts.'
-          : status.error
+        error: !status.configured
+          ? status.error
+          : status.connected
+            ? 'Sign in with Google to run OpenCode Zen prompts.'
+            : 'Key detected, but OpenCode Zen connection failed. Sign in with Google to inspect full upstream diagnostics.'
       });
       return true;
     }
@@ -1147,9 +1149,11 @@ export async function handleFresnelApiRequest(req, res) {
   }
 
   if (req.method === 'POST' && pathname === '/api/pip/chat') {
+    const authUser = await requireVerifiedFirebaseUser(req, res, sendJson);
+    if (!authUser) return true;
     try {
       const body = await readJsonBody(req);
-      const result = await runPipCompanionChat(req, body);
+      const result = await runPipCompanionChat(req, body, authUser);
       sendJson(res, 200, result);
     } catch (err) {
       sendJson(res, err?.statusCode || 500, {

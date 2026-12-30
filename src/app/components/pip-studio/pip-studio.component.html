@@ -73,6 +73,20 @@
     </div>
   }
 
+  @if (!pip.isSignedIn()) {
+    <div class="pip-notice pip-notice--auth" role="status">
+      <span>Sign in with Google to use AI Companion replies. Live Clock, Webcam, Screen Share, Local Video, and Focus Timer work anytime.</span>
+      <button
+        type="button"
+        class="pip-btn pip-btn--secondary pip-btn--compact"
+        [disabled]="pip.firebase.isSigningIn()"
+        (click)="pip.signInForAi()"
+      >
+        <span>{{ pip.firebase.isSigningIn() ? 'Signing in…' : 'Sign in with Google' }}</span>
+      </button>
+    </div>
+  }
+
   <div class="pip-studio__grid">
     <!-- Left Column: Live Stage + Companion Controls + Sources -->
     <div class="pip-studio__main">

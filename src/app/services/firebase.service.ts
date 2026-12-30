@@ -327,6 +327,7 @@ export class FirebaseService {
     this.isSigningIn.set(true);
     this.authError.set(null);
     try {
+      await this.initAppCheck();
       const provider = new GoogleAuthProvider();
       if (includeDriveScope) {
         for (const scope of WORKSPACE_SCOPES) {
@@ -339,7 +340,6 @@ export class FirebaseService {
       if (oauthCred?.accessToken) {
         this.driveAccessToken.set(oauthCred.accessToken);
       }
-      void this.initAppCheck();
       return cred.user;
     } catch (err: unknown) {
       const code =
@@ -355,7 +355,7 @@ export class FirebaseService {
         if (this.appCheckConfigured()) {
           const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
           this.authError.set(
-            `Google Sign-In failed with Firebase Auth / App Check internal error on project "${firebaseConfig.projectId}". Confirm "${host}" is in Firebase Auth Authorized domains and in your reCAPTCHA Enterprise key's allowed domains.`
+            `Google Sign-In failed with a Firebase Auth / App Check error on project "${firebaseConfig.projectId}". Check that App Check is registered for this project with a reCAPTCHA Enterprise site key from "${firebaseConfig.projectId}" (and "${host}" allowed), or temporarily unenforce App Check on Firebase Auth.`
           );
         } else {
           this.authError.set(

@@ -1,7 +1,8 @@
-import { Injectable, OnDestroy, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { FirebaseService } from './firebase.service';
 import {
   PIP_MODELS,
   PIP_PERSONA_PRESETS,
@@ -63,9 +64,11 @@ const MAX_HISTORY_MESSAGES = 24;
 export class PipStudioService implements OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly http = inject(HttpClient);
+  readonly firebase = inject(FirebaseService);
   private readonly isBrowser = isPlatformBrowser(this.platformId);
 
   // Core reactive state
+  readonly isSignedIn = computed(() => Boolean(this.firebase.user()));
   readonly activeSource = signal<PipSourceType>('ai');
   readonly sourceLabel = signal<string>('AI Companion');
   readonly pipMode = signal<PipActiveMode>('none');
@@ -151,6 +154,7 @@ export class PipStudioService implements OnDestroy {
   private docPipCanvasEl: HTMLCanvasElement | null = null;
   private docPipTimerEl: HTMLElement | null = null;
   private docPipStatusEl: HTMLElement | null = null;
+  private docPipAuthBarEl: HTMLElement | null = null;
 
   private currentStream: MediaStream | null = null;
   private uploadedObjectUrl: string | null = null;
@@ -172,6 +176,9 @@ export class PipStudioService implements OnDestroy {
       this.initVoices();
       void this.refreshModelAvailability();
       this.ensureCanvasLoop();
+      effect(() => {
+        this.syncDocPipAuthBar(this.isSignedIn());
+      });
     }
   }
 
@@ -674,6 +681,9 @@ export class PipStudioService implements OnDestroy {
       .chips { display: flex; gap: 4px; flex-wrap: wrap; }
       .chip { background: #1f1f26; color: #f8f7f4; border: 1px solid rgba(248,247,244,0.16); border-radius: 4px; padding: 4px 8px; font-size: 11px; cursor: pointer; }
       .chip:hover { border-color: #ff4d00; }
+      .auth-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 4px; background: #16161b; border: 1px solid rgba(248,247,244,0.16); font-size: 11px; color: rgba(248,247,244,0.85); }
+      .auth-bar button { background: #1f1f26; color: #f8f7f4; border: 1px solid rgba(248,247,244,0.22); border-radius: 4px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+      .auth-bar button:hover { border-color: #ff4d00; }
       form { display: flex; gap: 6px; }
       input { flex: 1; min-width: 0; background: #16161b; border: 1px solid rgba(248,247,244,0.2); color: #f8f7f4; border-radius: 4px; padding: 8px 10px; font-size: 12px; outline: none; }
       input:focus { border-color: #ff4d00; }
@@ -715,6 +725,20 @@ export class PipStudioService implements OnDestroy {
     }
     pipWin.document.body.appendChild(chips);
 
+    const authBar = pipWin.document.createElement('div');
+    authBar.className = 'auth-bar';
+    const authMsg = pipWin.document.createElement('span');
+    authMsg.textContent = 'Sign in with Google for AI replies';
+    const authBtn = pipWin.document.createElement('button');
+    authBtn.type = 'button';
+    authBtn.textContent = 'Sign in';
+    authBtn.addEventListener('click', () => void this.signInForAi());
+    authBar.appendChild(authMsg);
+    authBar.appendChild(authBtn);
+    pipWin.document.body.appendChild(authBar);
+    this.docPipAuthBarEl = authBar;
+    this.syncDocPipAuthBar(this.isSignedIn());
+
     const form = pipWin.document.createElement('form');
     const micBtn = pipWin.document.createElement('button');
     micBtn.type = 'button';
@@ -735,12 +759,15 @@ export class PipStudioService implements OnDestroy {
     form.appendChild(micBtn);
     form.appendChild(input);
     form.appendChild(sendBtn);
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const val = input.value.trim();
       if (!val) return;
       input.value = '';
-      void this.submitPrompt(val);
+      const ok = await this.submitPrompt(val);
+      if (!ok && !input.value.trim()) {
+        input.value = val;
+      }
     });
     pipWin.document.body.appendChild(form);
 
@@ -752,11 +779,18 @@ export class PipStudioService implements OnDestroy {
       this.docPipCanvasEl = null;
       this.docPipTimerEl = null;
       this.docPipStatusEl = null;
+      this.docPipAuthBarEl = null;
       if (this.pipMode() === 'document') {
         this.pipMode.set('none');
       }
       this.addLog('Closed Document PiP window.');
     });
+  }
+
+  private syncDocPipAuthBar(signedIn: boolean): void {
+    if (this.docPipAuthBarEl) {
+      this.docPipAuthBarEl.style.display = signedIn ? 'none' : 'flex';
+    }
   }
 
   private syncDocPipMeta(): void {
@@ -807,13 +841,41 @@ export class PipStudioService implements OnDestroy {
     }, 6000);
   }
 
-  async submitPrompt(rawPrompt: string): Promise<void> {
+  async signInForAi(): Promise<void> {
+    const user = await this.firebase.signInWithGoogle();
+    if (user) {
+      this.lastError.set(null);
+      if (this.aiStatus() === 'error') {
+        this.aiStatus.set('idle');
+        this.aiMessage.set(DEFAULT_GREETING);
+        this.syncDocPipMeta();
+      }
+      this.showToast(`Signed in as ${user.displayName || user.email || 'Google user'}.`);
+      this.addLog('Signed in for AI Companion replies.');
+    } else if (this.firebase.authError()) {
+      this.showToast(this.firebase.authError()!, 'error');
+    }
+  }
+
+  async submitPrompt(rawPrompt: string): Promise<boolean> {
     const prompt = rawPrompt.trim();
-    if (!prompt) return;
+    if (!prompt) return false;
 
     this.ensureBooted();
     if (this.activeSource() !== 'ai') {
       this.startAiCompanionStream();
+    }
+
+    const idToken = await this.firebase.getIdToken();
+    if (!idToken) {
+      const authMsg = 'Sign in with Google to use AI Companion replies.';
+      this.aiStatus.set('error');
+      this.lastError.set(authMsg);
+      this.aiMessage.set(authMsg);
+      this.syncDocPipMeta();
+      this.showToast(authMsg, 'error');
+      this.addLog('AI Companion paused: Google sign-in required.');
+      return false;
     }
 
     this.aiStatus.set('thinking');
@@ -821,19 +883,29 @@ export class PipStudioService implements OnDestroy {
     this.aiMessage.set(`“${prompt}”`);
     this.syncDocPipMeta();
     this.addLog(`You: ${prompt}`);
-    this.pushHistory('user', prompt);
+
+    const nextContents = [...this.chatHistory(), { role: 'user' as const, text: prompt }].slice(
+      -MAX_HISTORY_MESSAGES
+    );
 
     try {
+      const headers = new HttpHeaders({ Authorization: `Bearer ${idToken}` });
       const response = await firstValueFrom(
-        this.http.post<{ reply: string; model: string }>('/api/pip/chat', {
-          model: this.selectedModel(),
-          systemInstruction: this.systemPrompt(),
-          contents: this.chatHistory()
-        })
+        this.http.post<{ reply: string; model: string }>(
+          '/api/pip/chat',
+          {
+            model: this.selectedModel(),
+            systemInstruction: this.systemPrompt(),
+            contents: nextContents
+          },
+          { headers }
+        )
       );
       const reply = (response?.reply || '').trim() || "I'm right here with you.";
+      this.pushHistory('user', prompt);
       this.pushHistory('model', reply);
       this.presentReply(reply);
+      return true;
     } catch (err) {
       const serverMsg =
         err instanceof HttpErrorResponse
@@ -847,6 +919,7 @@ export class PipStudioService implements OnDestroy {
       this.syncDocPipMeta();
       this.showToast(serverMsg, 'error');
       this.addLog(`AI Error: ${serverMsg}`);
+      return false;
     }
   }
 

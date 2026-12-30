@@ -113,8 +113,9 @@ function mapGeminiError(err) {
   };
 }
 
-export async function runPipCompanionChat(req, body) {
-  if (!checkRateLimit(getClientKey(req))) {
+export async function runPipCompanionChat(req, body, authUser = null) {
+  const rateKey = authUser?.uid ? `uid:${authUser.uid}` : `ip:${getClientKey(req)}`;
+  if (!checkRateLimit(rateKey)) {
     const err = new Error('Too many companion requests. Please wait a moment and try again.');
     err.statusCode = 429;
     throw err;

@@ -895,15 +895,22 @@ export class AppComponent {
     }
   }
 
+  private isEditableTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false;
+    const tag = target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    return target.isContentEditable;
+  }
+
   onAltPKey(event: Event): void {
-    if (event instanceof KeyboardEvent && !event.repeat) {
+    if (event instanceof KeyboardEvent && !event.repeat && !this.isEditableTarget(event.target)) {
       event.preventDefault();
       void this.pip.togglePip();
     }
   }
 
   onAltMKey(event: Event): void {
-    if (event instanceof KeyboardEvent && !event.repeat) {
+    if (event instanceof KeyboardEvent && !event.repeat && !this.isEditableTarget(event.target)) {
       event.preventDefault();
       this.pip.toggleMute();
     }

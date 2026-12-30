@@ -78,6 +78,20 @@
       }
     </div>
 
+    @if (!pip.isSignedIn()) {
+      <div class="mini-pip__auth-bar">
+        <span>Sign in with Google for AI replies</span>
+        <button
+          type="button"
+          class="mini-pip__auth-btn"
+          [disabled]="pip.firebase.isSigningIn()"
+          (click)="pip.signInForAi()"
+        >
+          {{ pip.firebase.isSigningIn() ? 'Signing in…' : 'Sign in' }}
+        </button>
+      </div>
+    }
+
     <form class="mini-pip__form" (ngSubmit)="onSubmit()">
       <button
         type="button"
