@@ -264,8 +264,9 @@ export class FirebaseService {
           this.appCheckError.set(null);
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
+          // Degrade gracefully without throwing or blocking sign-in
+          this.appCheckConfigured.set(false);
           this.appCheckError.set(msg);
-          console.error('Firebase App Check initialization error:', msg);
         }
       }
     })();
@@ -273,12 +274,35 @@ export class FirebaseService {
     return this.appCheckInitPromise;
   }
 
+  async testFirestoreConnection(): Promise<{ ok: boolean; latencyMs: number; status: string; error?: string }> {
+    const start = Date.now();
+    try {
+      const user = this.user();
+      if (user) {
+        await getDoc(doc(db, 'users', user.uid));
+        return { ok: true, latencyMs: Math.max(1, Date.now() - start), status: 'Connected (Authenticated read verified)' };
+      }
+      await getDocFromServer(doc(db, 'test', 'connection'));
+      return { ok: true, latencyMs: Math.max(1, Date.now() - start), status: 'Connected (Public ping verified)' };
+    } catch (err: unknown) {
+      const latencyMs = Math.max(1, Date.now() - start);
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('insufficient permissions') || msg.includes('PERMISSION_DENIED')) {
+        return { ok: true, latencyMs, status: 'Connected (Online · Rules active)' };
+      }
+      if (msg.includes('client is offline')) {
+        return { ok: false, latencyMs, status: 'Offline', error: 'Firestore client is offline.' };
+      }
+      return { ok: false, latencyMs, status: 'Error', error: msg };
+    }
+  }
+
   private async testConnection(): Promise<void> {
     try {
       await getDocFromServer(doc(db, 'test', 'connection'));
     } catch (error) {
       if (error instanceof Error && error.message.includes('the client is offline')) {
-        console.error('Please check your Firebase configuration.');
+        console.warn('Firestore notice: client is offline or starting up.');
       }
     }
   }

@@ -10,6 +10,8 @@ import { HCodeProjectSummary } from '../../models/hcode.model';
 import { OpenCodeService } from '../../services/opencode.service';
 import { GatewayProbeResult } from '../../models/gateway-probe.model';
 
+import { DiagnosticsService } from '../../services/diagnostics.service';
+
 @Component({
   selector: 'app-federation-hub',
   imports: [CommonModule],
@@ -22,6 +24,7 @@ export class FederationHubComponent implements OnInit {
   private readonly firebase = inject(FirebaseService);
   readonly hcode = inject(HCodeService);
   readonly opencode = inject(OpenCodeService);
+  readonly diagnostics = inject(DiagnosticsService);
   readonly auditRepoRequested = output<string>();
   readonly clusters: ClusterInfo[] = CLUSTERS_CONFIG;
   readonly allNodes: NetworkNode[] = NETWORK_NODES;
@@ -32,6 +35,8 @@ export class FederationHubComponent implements OnInit {
   readonly accountFilter = signal<'all' | NodeAccount>('all');
   readonly copiedNodeId = signal<string | null>(null);
   readonly inspectingNode = signal<NetworkNode | null>(null);
+  readonly diagnosticsPanelExpanded = signal<boolean>(true);
+  readonly copiedReport = signal<boolean>(false);
   readonly hcodePanelExpanded = signal<boolean>(true);
   readonly openCodePanelExpanded = signal<boolean>(true);
   readonly openCodePrompt = signal<string>('');
@@ -48,6 +53,7 @@ export class FederationHubComponent implements OnInit {
         this.lastAuthUid = uid;
         void this.hcode.loadStatus();
         void this.opencode.loadStatus();
+        void this.diagnostics.runAllSmokeTests();
       }
     });
   }
@@ -55,6 +61,24 @@ export class FederationHubComponent implements OnInit {
   ngOnInit(): void {
     void this.hcode.loadStatus();
     void this.opencode.loadStatus();
+    void this.diagnostics.runAllSmokeTests();
+  }
+
+  toggleDiagnosticsPanel(): void {
+    this.diagnosticsPanelExpanded.update((open) => !open);
+  }
+
+  runSmokeTests(): void {
+    void this.diagnostics.runAllSmokeTests();
+  }
+
+  copyDiagnosticsReport(): void {
+    const md = this.diagnostics.generateDiagnosticsMarkdown();
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      void navigator.clipboard.writeText(md);
+      this.copiedReport.set(true);
+      setTimeout(() => this.copiedReport.set(false), 2000);
+    }
   }
 
   toggleHCodePanel(): void {

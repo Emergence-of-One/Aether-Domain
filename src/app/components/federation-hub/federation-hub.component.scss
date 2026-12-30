@@ -950,6 +950,219 @@
   padding: 0.75rem 1.4rem;
 }
 
+/* System Diagnostics & Smoke Test Panel */
+.diag-panel {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--shadow-card);
+  transition:
+    transform 250ms ease,
+    box-shadow 250ms ease,
+    border-color 250ms ease;
+}
+
+.diag-panel:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--accent-primary);
+}
+
+.diag-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.diag-panel__title-group,
+.diag-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hcode-badge--error {
+  background: rgba(239, 68, 68, 0.14);
+  color: #dc2626;
+}
+
+[data-theme="dark"] .hcode-badge--error {
+  color: #f87171;
+}
+
+.fed-filter-btn--primary {
+  background: var(--accent-primary);
+  color: #ffffff;
+  border-color: var(--accent-primary);
+}
+
+.fed-filter-btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover, #ea580c);
+  color: #ffffff;
+}
+
+.diag-panel__body {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.diag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+  gap: 10px;
+}
+
+.diag-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 0.85rem;
+  border-radius: 8px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.diag-card:hover {
+  border-color: var(--border-focus);
+  transform: translateY(-1px);
+}
+
+.diag-card--passed {
+  border-left: 3px solid #10b981;
+}
+
+.diag-card--warn {
+  border-left: 3px solid #f59e0b;
+}
+
+.diag-card--failed {
+  border-left: 3px solid #ef4444;
+}
+
+.diag-card__top {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.diag-card__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.diag-card__name {
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: -0.01em;
+}
+
+.diag-card__latency {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.diag-card__endpoint {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  padding: 2px 5px;
+  border-radius: 4px;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diag-card__status-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.diag-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.diag-badge--passed {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+[data-theme="dark"] .diag-badge--passed {
+  color: #34d399;
+}
+
+.diag-badge--warn {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+[data-theme="dark"] .diag-badge--warn {
+  color: #fbbf24;
+}
+
+.diag-badge--failed {
+  background: rgba(239, 68, 68, 0.14);
+  color: #dc2626;
+}
+
+[data-theme="dark"] .diag-badge--failed {
+  color: #f87171;
+}
+
+.diag-badge--running,
+.diag-badge--pending {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.diag-card__summary {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.diag-card__details {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+  margin: 2px 0 0;
+  word-break: break-word;
+}
+
 /* Hostafrica HCode Automation Panel */
 .hcode-panel {
   width: 100%;

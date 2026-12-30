@@ -35,6 +35,107 @@
     </div>
   </header>
 
+  <!-- System Diagnostics & In-App Smoke Test Console -->
+  <section class="diag-panel" aria-label="System Diagnostics and Smoke Test Suite">
+    <div class="diag-panel__head">
+      <div class="diag-panel__title-group">
+        <span class="fed-pill fed-pill--accent">System Diagnostics · Smoke Test Suite</span>
+        @if (diagnostics.isRunning()) {
+          <span class="hcode-badge hcode-badge--neutral">Running Smoke Tests…</span>
+        } @else if (diagnostics.overallStatus() === 'passed') {
+          <span class="hcode-badge hcode-badge--live">
+            <span class="fed-beacon-dot" aria-hidden="true"></span>
+            All Nominal ({{ diagnostics.passedCount() }}/{{ diagnostics.tests().length }})
+          </span>
+        } @else if (diagnostics.overallStatus() === 'warn') {
+          <span class="hcode-badge hcode-badge--warn">
+            {{ diagnostics.warnCount() }} Notice · {{ diagnostics.passedCount() }} Passed
+          </span>
+        } @else if (diagnostics.overallStatus() === 'failed') {
+          <span class="hcode-badge hcode-badge--error">
+            {{ diagnostics.failedCount() }} Attention Required
+          </span>
+        } @else {
+          <span class="hcode-badge hcode-badge--neutral">Ready to Run</span>
+        }
+      </div>
+
+      <div class="diag-panel__actions">
+        <button
+          type="button"
+          class="fed-filter-btn fed-filter-btn--primary"
+          [disabled]="diagnostics.isRunning()"
+          (click)="runSmokeTests()"
+        >
+          {{ diagnostics.isRunning() ? 'Testing…' : 'Run Smoke Test' }}
+        </button>
+
+        <button
+          type="button"
+          class="fed-filter-btn"
+          [disabled]="diagnostics.isRunning() || !diagnostics.lastRunTimestamp()"
+          (click)="copyDiagnosticsReport()"
+          title="Copy markdown diagnostics report to clipboard"
+        >
+          {{ copiedReport() ? 'Copied ✓' : 'Copy Report' }}
+        </button>
+
+        <button
+          type="button"
+          class="fed-filter-btn"
+          (click)="toggleDiagnosticsPanel()"
+          [attr.aria-expanded]="diagnosticsPanelExpanded()"
+        >
+          {{ diagnosticsPanelExpanded() ? 'Collapse' : 'Expand' }}
+        </button>
+      </div>
+    </div>
+
+    @if (diagnosticsPanelExpanded()) {
+      <div class="diag-panel__body">
+        <div class="diag-grid">
+          @for (test of diagnostics.tests(); track test.id) {
+            <article
+              class="diag-card"
+              [class.diag-card--passed]="test.status === 'passed'"
+              [class.diag-card--warn]="test.status === 'warn'"
+              [class.diag-card--failed]="test.status === 'failed'"
+            >
+              <div class="diag-card__top">
+                <div class="diag-card__title-row">
+                  <span class="diag-card__name">{{ test.name }}</span>
+                  @if (test.latencyMs) {
+                    <span class="diag-card__latency">{{ test.latencyMs }}ms</span>
+                  }
+                </div>
+                <code class="diag-card__endpoint">{{ test.endpoint }}</code>
+              </div>
+
+              <div class="diag-card__status-line">
+                @if (test.status === 'running') {
+                  <span class="diag-badge diag-badge--running">Testing…</span>
+                } @else if (test.status === 'passed') {
+                  <span class="diag-badge diag-badge--passed">Passed</span>
+                } @else if (test.status === 'warn') {
+                  <span class="diag-badge diag-badge--warn">Notice</span>
+                } @else if (test.status === 'failed') {
+                  <span class="diag-badge diag-badge--failed">Failed</span>
+                } @else {
+                  <span class="diag-badge diag-badge--pending">Pending</span>
+                }
+                <span class="diag-card__summary">{{ test.summary }}</span>
+              </div>
+
+              @if (test.details) {
+                <p class="diag-card__details">{{ test.details }}</p>
+              }
+            </article>
+          }
+        </div>
+      </div>
+    }
+  </section>
+
   <!-- Hostafrica HCode Standard Automation Console -->
   <section class="hcode-panel" aria-label="Hostafrica HCode Standard Automation">
     <div class="hcode-panel__head">
